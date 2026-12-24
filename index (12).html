@@ -1,0 +1,2229 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HOP CHAFE Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#F4F6FA; --card:#FFFFFF; --line:#E3E8F0; --ink:#1B2437; --mute:#6B7587;
+  --brand:#3B5BDB; --brand-soft:#EDF1FF; --good:#12B76A; --bad:#F04438; --warn:#F79009; --purple:#9B6BFF;
+  --r:12px; --sh:0 1px 3px rgba(27,36,55,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans Thai',Arial,sans-serif;font-size:15px;line-height:1.5;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer}
+h1,h2,h3,p{margin:0}
+
+/* ล็อก PIN */
+#lock{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:999;padding:16px}
+.lock-box{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh);padding:28px;width:100%;max-width:340px;text-align:center}
+.lock-box h1{font-size:20px;font-weight:700;margin-bottom:4px}
+.lock-box p{color:var(--mute);margin-bottom:16px}
+.lock-box input{width:100%;text-align:center;font-size:26px;letter-spacing:10px;padding:12px;border:1px solid var(--line);border-radius:10px;font-family:inherit}
+.lock-box .err{color:var(--bad);min-height:22px;margin-top:8px;font-size:14px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;font-weight:500;transition:.12s}
+.btn:hover{border-color:var(--brand);color:var(--brand)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:#2F4AB8;color:#fff}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand);font-weight:600}
+
+/* ส่วนหัว */
+.top{background:var(--card);border-bottom:1px solid var(--line);padding:12px 16px;position:sticky;top:0;z-index:30}
+.top-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;max-width:1280px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.logo{width:34px;height:34px;border-radius:10px;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.brand h1{font-size:17px;font-weight:700;line-height:1.2}
+.brand small{color:var(--mute);font-size:12px}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ctl input[type=date]{border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-family:inherit;font-size:14px;background:#fff;color:var(--ink)}
+.upd{font-size:12px;color:var(--mute)}
+.sep{width:1px;height:24px;background:var(--line)}
+
+/* โครงหน้า */
+.layout{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:200px 1fr;gap:16px;padding:16px}
+.nav{position:sticky;top:96px;align-self:start;display:flex;flex-direction:column;gap:4px}
+.nav button{text-align:left;border:none;background:transparent;border-radius:10px;padding:10px 12px;color:var(--mute);font-weight:500}
+.nav button:hover{background:#E9EEF8;color:var(--ink)}
+.nav button.on{background:var(--brand);color:#fff;font-weight:600}
+main{min-width:0}
+@media(max-width:900px){
+  .layout{grid-template-columns:1fr;padding:12px}
+  .nav{position:sticky;top:auto;flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:4px;margin:0 -12px;padding-left:12px;padding-right:12px;background:var(--bg);z-index:20}
+  .nav button{white-space:nowrap;background:var(--card);border:1px solid var(--line)}
+  .top{position:static}
+}
+
+/* การ์ด */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:16px;margin-bottom:14px}
+.ch{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.ch h3{font-size:16px;font-weight:600}
+.ch p{color:var(--mute);font-size:13px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:900px){.g2{grid-template-columns:1fr}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:14px}
+.kl{color:var(--mute);font-size:13px;display:flex;align-items:center;gap:6px}
+.kv{font-size:26px;font-weight:700;line-height:1.25;margin:2px 0}
+.kd{font-size:13px;color:var(--mute)}
+.up{color:var(--good);font-weight:600}.down{color:var(--bad);font-weight:600}
+.i{width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--mute);font-size:11px;line-height:1;padding:0;font-style:italic;font-weight:700}
+.i:hover{border-color:var(--brand);color:var(--brand)}
+#tip{position:fixed;display:none;background:var(--ink);color:#fff;padding:8px 12px;border-radius:8px;font-size:13px;max-width:280px;z-index:500;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.chart{position:relative;height:300px}
+.chart.tall{height:380px}
+
+/* ตาราง */
+.tw{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}
+th{position:sticky;top:0;background:#F8FAFD;font-weight:600;cursor:pointer;user-select:none;z-index:1}
+th:hover{color:var(--brand)}
+td.n,th.n{text-align:right}
+tr:last-child td{border-bottom:none}
+
+/* ป้ายสถานะ */
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
+.tag.good{background:#E7F8EF;color:#0A7F47}.tag.bad{background:#FEECEB;color:#B42318}.tag.warn{background:#FEF3E2;color:#B25E00}.tag.info{background:var(--brand-soft);color:var(--brand)}
+.state{text-align:center;padding:44px 16px;color:var(--mute)}
+.state .ic{font-size:34px;margin-bottom:6px}
+.state b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+/* หน้ารายปี */
+.hero{background:linear-gradient(135deg,#3B5BDB,#5C7CFA);color:#fff;border-radius:var(--r);padding:30px 22px;margin-bottom:14px;box-shadow:var(--sh);text-align:center}
+.hero .hl{font-size:14px;opacity:.92}
+.hero .hv{font-size:clamp(46px,11vw,88px);font-weight:700;line-height:1.1;margin:8px 0}
+.hero .hs{font-size:14px;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px;opacity:.95}
+.bar{height:10px;background:#E3E8F0;border-radius:6px;overflow:hidden;margin:12px 0 8px}
+.bar>div{height:100%;background:var(--brand);transition:width .25s}
+.ysel{border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-family:inherit;font-size:15px;background:#fff;color:var(--ink)}
+.mform{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}
+.mform label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.mform label.wide,.mform div.wide{grid-column:1/-1}
+.mform input{border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-family:inherit;font-size:16px;color:var(--ink);background:#fff;width:100%}
+.mform input:focus{outline:2px solid var(--brand-soft);border-color:var(--brand)}
+.mnet{background:var(--brand-soft);border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:12px}
+.mnet b{font-size:22px}
+.mmsg{margin-top:10px;font-size:14px}
+.mrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stk .card{border-radius:20px;border-color:#F1E9EE;box-shadow:0 2px 12px rgba(120,90,110,.06)}
+.stk-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.stk-top h2{margin:0;font-size:20px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 12px;font-size:12.5px;background:#F3F4F8;color:var(--mute)}
+.chip.ok{background:#E6F8EF;color:#067647}.chip.err{background:#FEECEB;color:#B42318}.chip.wait{background:#FFF4E5;color:#B54708}
+.stk-acts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.stk-big{border:none;border-radius:20px;padding:18px 10px;font-size:17px;font-weight:600;cursor:pointer;font-family:inherit;line-height:1.3;transition:transform .1s}
+.stk-big:active{transform:scale(.98)}
+.stk-big small{display:block;font-size:12px;font-weight:400;opacity:.75;margin-top:2px}
+.stk-big.buy{background:#F0EEFF;color:#4B3FB8}.stk-big.cnt{background:#E6F8EF;color:#0B7A4B}
+.stk-mini{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.stk-mini div{background:#fff;border:1px solid #F1E9EE;border-radius:16px;padding:10px 12px}
+.stk-mini span{display:block;font-size:12px;color:var(--mute)}.stk-mini b{font-size:18px}
+.stk-low{background:#FFF4F0;border:1px solid #FFE1D6;border-radius:18px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+.stk-low b{color:#C4320A}
+.stk-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.stk-tools input{flex:1;min-width:150px;border:1px solid #F1E9EE;border-radius:999px;padding:8px 14px;font-family:inherit;font-size:15px;background:#fff}
+.gchip{border:1px solid #F1E9EE;background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;font-family:inherit;color:var(--mute)}
+.gchip.on{background:#FFF1F5;border-color:#F8C6D6;color:#B02A5B;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.tile{background:#fff;border:1px solid #F1E9EE;border-radius:18px;padding:12px 13px;cursor:pointer;transition:box-shadow .12s}
+.tile:hover{box-shadow:0 4px 14px rgba(120,90,110,.12)}
+.tile.low{background:#FFF8F5;border-color:#FFD9CC}
+.tile .tn{font-size:14px;color:var(--mute)}.tile .tq{font-size:24px;font-weight:700;line-height:1.3}.tile .tq small{font-size:13px;font-weight:400;color:var(--mute)}
+.tile .tp{font-size:12.5px;color:var(--mute);margin-top:2px}
+.hrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 4px;border-bottom:1px dashed #F1E9EE;cursor:pointer}
+.hrow:last-child{border-bottom:none}.hrow .hd{min-width:96px;font-weight:600}.hrow .hs{color:var(--mute);font-size:13px;flex:1}
+.cgrp{font-weight:600;margin:14px 0 6px;font-size:14px}
+.crow{display:flex;align-items:center;gap:8px;padding:5px 0}
+.crow .cn{flex:1;min-width:0}.crow .ch{font-size:12px;color:var(--mute)}
+.crow input{width:96px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:16px;font-family:inherit;text-align:right}
+.crow .cu{width:38px;font-size:13px;color:var(--mute)}
+.stk-form{background:#FFFCFD}
+.mfm label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.mfm input,.mfm select{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-family:inherit;font-size:16px;color:var(--ink);background:#fff;width:100%}
+.mfm input:focus,.mfm select:focus{outline:2px solid var(--brand-soft);border-color:var(--brand)}
+.msec{margin:18px 0 8px;font-weight:600;font-size:14px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.ptiles{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.ptile{border-radius:16px;padding:8px 8px 10px;text-align:center}
+.ptile b{display:block;font-size:16px;margin-bottom:4px}
+.ptile input{text-align:center;padding:8px 4px}
+.ptile.c0{background:#FFF1F5;color:#B02A5B}.ptile.c1{background:#F0EEFF;color:#4B3FB8}.ptile.c2{background:#E6F8EF;color:#0B7A4B}.ptile.c3{background:#FFF6E3;color:#B54708}.ptile.c4{background:#E8F4FF;color:#175CD3}
+.msum{background:#F8F9FC;border-radius:16px;padding:12px 14px;margin-top:14px;display:grid;gap:4px}
+.mcard{background:#fff;border:1px solid #F1E9EE;border-radius:18px;padding:12px 14px;margin-bottom:10px}
+.mcard .mh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.mcard .mh b{font-size:16px}.mcard .mm{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px 12px;margin:8px 0;font-size:13px;color:var(--mute)}
+.mcard .mm b{display:block;color:var(--ink);font-size:15px}
+@media(max-width:520px){.ptiles{grid-template-columns:repeat(3,1fr)}}
+.srow{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;margin-bottom:8px;align-items:center}
+.srow select,.srow input{border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-family:inherit;font-size:16px;color:var(--ink);background:#fff;width:100%;min-width:0}
+.srow .x{border:none;background:none;font-size:22px;color:var(--mute);cursor:pointer;padding:0 6px}
+.sform.count .s-unit,.sform.count .s-total{display:none}
+.sform.count .srow{grid-template-columns:2fr 1fr auto}
+.stype{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.bdg.warn{background:#FFF4E5;color:#B54708}
+.bdg.ok{background:#E6F8EF;color:#067647}
+.bdg.buy{background:#EEF2FF;color:#3730A3}
+.bdg.cnt{background:#F4F3FF;color:#5925DC}
+@media(max-width:640px){.srow{grid-template-columns:1fr 1fr}.srow select{grid-column:1/-1}.srow .x{grid-column:auto}.sform.count .srow{grid-template-columns:1fr 1fr}}
+.cap{font-size:12.5px;color:var(--mute);margin:8px 0 0}
+.mnav{display:flex;gap:8px;margin:0 30px 8px 0}
+.bdg{display:inline-block;border-radius:20px;padding:2px 10px;font-size:12.5px;margin-top:6px}
+.bdg.hi{background:#E6F8EF;color:#067647}
+.bdg.lo{background:#FEE9E7;color:#B42318}
+.lk{color:var(--brand);cursor:pointer;text-decoration:underline dotted;font-weight:500}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal[hidden]{display:none}
+.mbox{background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:22px 20px;position:relative;box-shadow:0 20px 50px rgba(15,23,42,.3)}
+.mbox h3{margin:0 28px 2px 0;font-size:19px}
+.mbox h4{margin:18px 0 6px;font-size:14px}
+.mx{position:absolute;top:8px;right:12px;border:none;background:none;font-size:28px;line-height:1;cursor:pointer;color:var(--mute)}
+.mkpi{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0 8px}
+.mkpi div{background:var(--bg);border-radius:12px;padding:10px 12px}
+.mkpi b{display:block;font-size:22px}
+.mkpi span{font-size:12px;color:var(--mute)}
+.mbox table{width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.bk{background:#EEF2FF;border:1px solid #C7D2FE;color:#3730A3;border-radius:10px;padding:10px 14px;font-size:13.5px;margin-bottom:14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.yhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
+.spin{width:34px;height:34px;border:4px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:sp .8s linear infinite;margin:0 auto 10px}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* Heatmap */
+.heat{overflow:auto}
+.heat table{border-collapse:separate;border-spacing:3px;width:auto;font-size:12px}
+.heat th{position:static;background:none;cursor:default;padding:2px 4px;text-align:center;color:var(--mute);font-weight:500}
+.heat td{width:34px;height:30px;padding:0;text-align:center;border:none;border-radius:6px;font-size:11px}
+.legend{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);margin-top:10px}
+.legend i{display:block;width:140px;height:10px;border-radius:5px;background:linear-gradient(90deg,#fff,#1E3A8A);border:1px solid var(--line)}
+
+.note{background:#FEF3E2;border:1px solid #F9D9A6;color:#8A4B00;border-radius:10px;padding:10px 14px;font-size:13.5px;margin-bottom:14px}
+.leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute)}
+.leg span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
+</style>
+</head>
+<body>
+
+<!-- ============ ล็อก PIN ============ -->
+<div id="lock">
+  <div class="lock-box">
+    <div class="logo" style="margin:0 auto 10px;width:46px;height:46px;font-size:20px">H</div>
+    <h1>HOP CHAFE Analytics</h1>
+    <p>กรอกรหัสเพื่อเข้าดูแดชบอร์ด</p>
+    <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off">
+    <div class="err" id="pinErr"></div>
+    <button class="btn primary" id="pinBtn" style="width:100%;margin-top:6px">เข้าสู่ระบบ</button>
+  </div>
+</div>
+
+<div id="app" style="display:none">
+  <header class="top">
+    <div class="top-row">
+      <div class="brand">
+        <div class="logo">H</div>
+        <div><h1>HOP CHAFE Analytics</h1><small>วิเคราะห์ยอดขาย (ข้อมูลยอดขายอ่านอย่างเดียว)</small></div>
+      </div>
+      <div class="ctl" id="presetBtns">
+        <button class="btn sm" data-p="today">วันนี้</button>
+        <button class="btn sm" data-p="7">7 วัน</button>
+        <button class="btn sm" data-p="30">30 วัน</button>
+        <button class="btn sm" data-p="cycle">รอบบิล 1-สิ้นเดือน</button>
+      </div>
+      <div class="ctl" id="dateCtl">
+        <input type="date" id="dStart"><span style="color:var(--mute)">ถึง</span><input type="date" id="dEnd">
+      </div>
+      <div class="ctl">
+        <button class="btn sm primary" id="refreshBtn">⟳ รีเฟรชข้อมูล</button>
+        <button class="btn sm" id="saveBtn" title="บันทึกข้อมูลยอดขายที่โหลดไว้เป็นไฟล์ในเครื่อง">💾 บันทึกไฟล์</button>
+        <button class="btn sm" id="openBtn" title="เปิดไฟล์ข้อมูลที่เคยบันทึกไว้ (ใช้ได้โดยไม่ต้องต่ออินเทอร์เน็ต)">📂 เปิดไฟล์</button>
+        <input type="file" id="fileIn" accept=".json,application/json" style="display:none">
+        <button class="btn sm" id="clearBtn" title="ลบข้อมูลที่จำไว้ในเครื่องนี้ แล้วโหลดใหม่ทั้งหมด">ล้างที่จำไว้</button>
+        <span class="upd" id="updText">ยังไม่ได้โหลด</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="nav" id="nav">
+      <button data-t="overview">📈 ภาพรวม</button>
+      <button data-t="products">🧋 สินค้า</button>
+      <button data-t="time">🕒 เวลา</button>
+      <button data-t="payment">💳 การชำระเงิน</button>
+      <button data-t="manual">🗒️ บันทึกย้อนหลัง</button>
+      <button data-t="stock">📦 สต็อก</button>
+    </nav>
+    <main id="view"></main>
+  </div>
+</div>
+<div id="tip"></div>
+
+<div class="modal" id="modal" hidden><div class="mbox"><button class="mx" id="modalX" aria-label="ปิด">×</button><div id="modalBody"></div></div></div>
+<script>
+/* =====================================================================
+   HOP CHAFE Analytics — แดชบอร์ดวิเคราะห์ยอดขาย (อ่านข้อมูลอย่างเดียว)
+   ---------------------------------------------------------------------
+   กฎ: ไฟล์นี้อ่าน Firebase เฉพาะ node "sales" ด้วย once('value') เท่านั้น
+       ไม่มีคำสั่งเขียน/ลบ/แก้ใดๆ ไม่อ่าน members / pointTx / config / stock
+       ฟิลด์ memberId, memberName, note ถูกทิ้งทันทีที่รับบิลมา
+   ===================================================================== */
+const PIN_CODE = '1212';   // รหัสเข้าใช้งาน (แก้ตรงนี้ได้)
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA5jVV1QIW9Yg0StcCbWJJoBSIUvk0Y7_g",
+  authDomain: "hopchafeposnong.firebaseapp.com",
+  databaseURL: "https://hopchafeposnong-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "hopchafeposnong",
+  storageBucket: "hopchafeposnong.firebasestorage.app",
+  messagingSenderId: "550804618797",
+  appId: "1:550804618797:web:74dce0a46a209eec7d02a4"
+};
+
+const TZ_MS = 7 * 3600 * 1000;           // Asia/Bangkok = UTC+7 (ไม่มี DST)
+const PALETTE = ['#3B5BDB','#12B76A','#F79009','#9B6BFF','#F04438','#0BA5EC','#EE46BC','#667085'];
+const C_CASH='#12B76A', C_TRANSFER='#3B5BDB', C_COD='#F79009', C_OTHER='#98A2B3', C_DRINK='#3B5BDB', C_TOP='#9B6BFF';
+const DOW_NAMES = ['จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์']; // จันทร์เป็นวันแรก
+
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const add = (arr, x) => { arr[arr.length] = x; return arr; };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtN = (n, d = 0) => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtB = (n, d = 0) => fmtN(n, d) + ' ฿';
+const pct = (a, b) => b > 0 ? (a / b * 100) : 0;
+
+/* ---------- วันที่ (เขตเวลา Asia/Bangkok) ---------- */
+const shifted = ts => new Date(ts + TZ_MS);
+const dateKey = ts => shifted(ts).toISOString().slice(0, 10);
+const dayStartMs = ymd => Date.parse(ymd + 'T00:00:00Z') - TZ_MS;
+const dayEndMs = ymd => dayStartMs(ymd) + 86400000 - 1;
+const addDays = (ymd, n) => new Date(Date.parse(ymd + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const diffDays = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+const todayYmd = () => dateKey(Date.now());
+const dowMon = ymd => (new Date(ymd + 'T00:00:00Z').getUTCDay() + 6) % 7;
+const weekKey = ymd => addDays(ymd, -dowMon(ymd));
+const monthKey = ymd => ymd.slice(0, 7);
+const THMON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const labelDay = ymd => { const p = ymd.split('-'); return Number(p[2]) + ' ' + THMON[Number(p[1]) - 1]; };
+const DOW_SHORT = ['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.'];
+function weekLabel(k) {
+  const a = k < state.start ? state.start : k, e7 = addDays(k, 6), b = e7 > state.end ? state.end : e7;
+  return a === b ? labelDay(a) : labelDay(a) + ' – ' + labelDay(b);
+}
+const labelBucket = (k, g) => g === 'month' ? THMON[Number(k.slice(5, 7)) - 1] + ' ' + String((Number(k.slice(0, 4)) + 543)).slice(2) : (g === 'week' ? weekLabel(k) : labelDay(k));
+const bucketOf = (ymd, g) => g === 'month' ? monthKey(ymd) : (g === 'week' ? weekKey(ymd) : ymd);
+
+/* ---------- สถานะแอป ---------- */
+const state = {
+  start: '', end: '', gran: 'day', tab: 'overview', preset: '7',
+  bills: {},            // id -> บิลที่ทำความสะอาดแล้ว
+  loaded: [],           // ช่วงวันที่ที่โหลดแล้ว [[start,end],...]
+  lastUpdate: null, loading: false, error: null, fbReady: false,
+  year: Number(todayYmd().slice(0, 4)),     // ปีที่เลือกในหน้ารายปี
+  yearBusy: false, yearDone: 0, yearTotal: 0, yearError: '', warn: '', backup: null,   // backup = กำลังดูไฟล์สำรอง (อ่านอย่างเดียว)
+  manual: {},     // ข้อมูลที่กรอกเอง รายเดือน { 'YYYY-MM': {date:'YYYY-MM',cups,income,expense,ice,note,updatedAt} }
+  stock: { rounds: [], items: [] },
+  posStock: [],   // สต็อกที่อ่านจาก POS (โหนด stock)   // รอบสต็อกที่กรอกเอง + รายการที่เพิ่มเอง (เก็บในเครื่องนี้)
+  stUI: { type: 'buy', open: false, editId: '', draft: null, msg: '', msgBad: false, month: '', grp: '' },
+  mUI: { open: false, year: Number(todayYmd().slice(0, 4)), editDate: '', msg: '', msgBad: false, draft: null, nextMonth: '' }
+};
+let charts = [];
+let chartKeys = {};      // คีย์ของแต่ละแท่งกราฟ ใช้ตอนกดแท่งเพื่อดูรายละเอียด
+let detailCtx = null;    // ข้อมูลที่ป๊อปอัพใช้ (ช่วงที่กำลังแสดง)
+const tables = {};
+const tableSort = {};
+
+/* =====================================================================
+   ส่วนอ่านข้อมูล (อ่านอย่างเดียว) + ทำความสะอาด
+   ===================================================================== */
+let fbDb = null, authPromise = null;
+let liveStash = null;   // ข้อมูลออนไลน์ที่พักไว้ระหว่างดูไฟล์สำรอง
+function initFirebase() {
+  if (fbDb) return;
+  firebase.initializeApp(firebaseConfig);
+  fbDb = firebase.database();
+  authPromise = firebase.auth().signInAnonymously();
+}
+
+// รับบิลดิบ -> เก็บเฉพาะฟิลด์ที่ใช้วิเคราะห์ (ทิ้ง memberId, memberName, note และอื่นๆ)
+function sanitize(raw, key) {
+  if (!raw || typeof raw !== 'object') return null;
+  const itemsRaw = Array.isArray(raw.items) ? raw.items : (raw.items && typeof raw.items === 'object' ? Object.values(raw.items) : []);
+  let ts = Date.parse(raw.datetime);
+  let tsFromId = false;
+  if (!isFinite(ts)) { ts = Number(raw.id != null ? raw.id : key); tsFromId = true; }
+  const b = {
+    id: String(raw.id != null ? raw.id : key),
+    queueNo: raw.queueNo != null ? raw.queueNo : null,
+    ts: ts,
+    payment: String(raw.payment || ''),
+    total: Number(raw.total),
+    codPending: raw.codPending === true,
+    codCash: Number(raw.codCash) || 0,
+    codTransfer: Number(raw.codTransfer) || 0,
+    cancelled: raw.cancelled === true,
+    estimated: false,
+    problems: [],
+    items: []
+  };
+  if (!isFinite(b.total) || b.total < 0) add(b.problems, 'ยอดรวมผิดปกติ');
+  if (!isFinite(b.ts)) add(b.problems, 'ไม่มีเวลาที่ใช้ได้');
+  if (tsFromId && isFinite(b.ts)) b.estimated = true;
+  if (!itemsRaw.length) add(b.problems, 'ไม่มีรายการสินค้า');
+
+  for (let i = 0; i < itemsRaw.length; i++) {
+    const it = itemsRaw[i] || {};
+    const qty = Number(it.qty);
+    if (!isFinite(qty) || qty <= 0) { add(b.problems, 'จำนวนแก้วผิดปกติ'); continue; }
+    let base, est = false;
+    if (isFinite(Number(it.baseTotal)) && it.baseTotal != null) base = Number(it.baseTotal);
+    else if (isFinite(Number(it.unitPrice)) && it.toppingsTotal != null && isFinite(Number(it.toppingsTotal))) { base = Number(it.unitPrice) * qty - Number(it.toppingsTotal); est = true; }
+    else { base = Number(it.lineTotal) || 0; est = true; }
+    let tops = [];
+    if (Array.isArray(it.toppingsDetail)) {
+      tops = it.toppingsDetail.map(t => ({ name: String(t.name || ''), price: Number(t.price) || 0, qty: Number(t.qty) || 1 }));
+    } else if (Array.isArray(it.toppings) && it.toppings.length) {
+      tops = it.toppings.map(n => ({ name: String(n), price: 0, qty: 1 })); est = true;   // ไม่รู้ราคา -> นับจำนวนอย่างเดียว
+    }
+    if (est) b.estimated = true;
+    add(b.items, { name: String(it.name || '(ไม่มีชื่อ)'), qty: qty, base: base, discount: Number(it.discount) || 0, tops: tops });
+  }
+  b.valid = b.problems.length === 0;
+  b.date = isFinite(b.ts) ? dateKey(b.ts) : '';
+  b.hour = isFinite(b.ts) ? shifted(b.ts).getUTCHours() : -1;
+  return b;
+}
+
+/* ---------- ที่จำข้อมูลไว้ในเครื่อง (IndexedDB) ----------
+   จำเฉพาะบิลที่ผ่านมาเกิน 3 วันแล้ว เพราะบิลช่วงล่าสุดอาจยังเปลี่ยน (ยกเลิก, รับเงินปลายทาง)
+   ข้อมูลที่จำไว้เป็นบิลที่ตัดข้อมูลลูกค้าออกแล้ว และอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น */
+const CACHE_SAFE_DAYS = 3;
+const CACHE_KEY = 'hc_cache_v1';
+
+function openCacheDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('hopchafe_analytics', 3);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');                           // ที่จำข้อมูลขายจาก POS
+      if (!db.objectStoreNames.contains('manual')) db.createObjectStore('manual', { keyPath: 'date' });   // ข้อมูลที่กรอกเอง (รายเดือน)
+      if (!db.objectStoreNames.contains('stock')) db.createObjectStore('stock', { keyPath: 'id' });       // รอบสต็อก (ซื้อเข้า/นับของเหลือ) และรายการสต็อกที่เพิ่มเอง
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function cacheRead() {
+  try {
+    const db = await openCacheDb();
+    return await new Promise(resolve => {
+      const r = db.transaction('kv').objectStore('kv').get(CACHE_KEY);
+      r.onsuccess = () => resolve(r.result || null);
+      r.onerror = () => resolve(null);
+    });
+  } catch (e) { return null; }   // เปิดที่จำไม่ได้ก็ไม่เป็นไร แค่โหลดใหม่เอง
+}
+
+async function cacheWrite(data) {
+  try {
+    const db = await openCacheDb();
+    const store = db.transaction('kv', 'readwrite').objectStore('kv');
+    if (data) store.put(data, CACHE_KEY); else store.delete(CACHE_KEY);
+  } catch (e) {}
+}
+
+/* ---------- ข้อมูลที่กรอกเอง (หน้า "บันทึกย้อนหลัง") ----------
+   เก็บในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ส่งขึ้น Firebase และแยกจากยอดขายใน POS */
+async function manualLoadAll() {
+  const db = await openCacheDb();
+  return await new Promise((resolve, reject) => {
+    const r = db.transaction('manual').objectStore('manual').getAll();
+    r.onsuccess = () => resolve(r.result || []);
+    r.onerror = () => reject(r.error);
+  });
+}
+async function manualWrite(fn) {   // fn(store) ทำคำสั่งกับที่เก็บ แล้วรอจนบันทึกเสร็จจริง
+  const db = await openCacheDb();
+  return await new Promise((resolve, reject) => {
+    const tx = db.transaction('manual', 'readwrite');
+    fn(tx.objectStore('manual'));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('บันทึกไม่สำเร็จ'));
+  });
+}
+const manualPut = rec => manualWrite(st => st.put(rec));
+const manualDelete = date => manualWrite(st => st.delete(date));
+// รวมรายการที่เป็นรายวัน (YYYY-MM-DD) ให้เป็นรายเดือน (YYYY-MM) — ใช้กับข้อมูลเวอร์ชันก่อนและไฟล์สำรองเก่า
+function foldToMonths(list, existing) {
+  const out = {};
+  Object.keys(existing || {}).forEach(k => { out[k] = existing[k]; });
+  const changed = {};
+  list.forEach(r => {
+    if (r.date.length === 7) { out[r.date] = r; changed[r.date] = 1; return; }
+    const m = r.date.slice(0, 7);
+    const t = out[m] && changed[m] ? out[m] : { date: m, cups: 0, income: 0, expense: 0, ice: 0, note: '', updatedAt: Date.now() };
+    t.cups += r.cups || 0; t.income += r.income || 0; t.expense += r.expense || 0; t.ice += r.ice || 0;
+    if (r.note) t.note = (t.note ? t.note + ' / ' : '') + r.note;
+    t.note = t.note.slice(0, 200);
+    out[m] = t; changed[m] = 1;
+  });
+  return { all: out, changed: Object.keys(changed) };
+}
+async function loadManual() {
+  try {
+    const rows = await manualLoadAll();
+    const daily = rows.filter(r => r.date.length === 10);
+    rows.filter(r => r.date.length === 7).forEach(r => { state.manual[r.date] = r; });
+    if (daily.length) {   // ข้อมูลรายวันที่เคยกรอกไว้ รวมเป็นรายเดือนให้อัตโนมัติ
+      const f = foldToMonths(daily, state.manual);
+      await manualWrite(st => { f.changed.forEach(m => st.put(f.all[m])); daily.forEach(r => st.delete(r.date)); });
+      state.manual = f.all;
+    }
+  } catch (e) { /* เปิดที่เก็บไม่ได้ ก็ใช้หน้านี้ไม่ได้ แต่หน้าอื่นยังทำงานปกติ */ }
+}
+
+async function loadCache() {
+  const c = await cacheRead();
+  if (!c || !c.bills || !c.ranges) return;
+  state.bills = c.bills;
+  state.loaded = c.ranges;
+  state.lastUpdate = new Date(c.savedAt);
+}
+
+function saveCache() {
+  if (state.backup) return;   // ห้ามเอาข้อมูลจากไฟล์สำรองไปเก็บทับที่จำไว้
+  const cutoff = addDays(todayYmd(), -CACHE_SAFE_DAYS);
+  const ranges = [];
+  mergeRanges(state.loaded).forEach(r => {
+    const end = r[1] < cutoff ? r[1] : cutoff;
+    if (r[0] <= end) ranges.push([r[0], end]);
+  });
+  const bills = {};
+  Object.keys(state.bills).forEach(k => { if (state.bills[k].date <= cutoff) bills[k] = state.bills[k]; });
+  cacheWrite({ ranges: ranges, bills: bills, savedAt: Date.now() });
+}
+
+// รวมช่วงวันที่ที่ติดกันหรือซ้อนกันให้เป็นช่วงเดียว
+function mergeRanges(list) {
+  const sorted = list.slice().sort((a, b) => a[0] < b[0] ? -1 : 1);
+  const out = [];
+  sorted.forEach(r => {
+    const last = out[out.length - 1];
+    if (last && r[0] <= addDays(last[1], 1)) { if (r[1] > last[1]) last[1] = r[1]; }
+    else out.push([r[0], r[1]]);
+  });
+  return out;
+}
+
+// หาช่วงวันที่ในที่ขอ s..e ที่ยังไม่เคยโหลด
+function missingRanges(s, e) {
+  const gaps = [];
+  let from = s;
+  mergeRanges(state.loaded).forEach(r => {
+    if (r[1] < from || r[0] > e) return;
+    if (r[0] > from) gaps.push([from, addDays(r[0], -1)]);
+    from = addDays(r[1], 1);
+  });
+  if (from <= e) gaps.push([from, e]);
+  return gaps;
+}
+
+// อ่านบิลจาก Firebase ตามช่วงวันที่ (อ่านอย่างเดียว เฉพาะ node sales, key = เวลา ms)
+async function fetchRange(s, e) {
+  const snap = await fbDb.ref('sales').orderByKey().startAt(String(dayStartMs(s))).endAt(String(dayEndMs(e))).once('value');
+  const val = snap.val() || {};
+  // ล้างบิลเดิมในช่วงนี้ก่อน เพื่อให้ตรงกับของจริง (เช่นบิลที่ถูกลบไปแล้ว)
+  Object.keys(state.bills).forEach(k => { const d = state.bills[k].date; if (d >= s && d <= e) delete state.bills[k]; });
+  const arr = Array.isArray(val) ? val.map((v, i) => [String(i), v]).filter(x => x[1]) : Object.keys(val).map(k => [k, val[k]]);
+  arr.forEach(kv => { const b = sanitize(kv[1], kv[0]); if (b) state.bills[b.id] = b; });
+}
+
+async function ensureLoaded(force) {
+  if (state.backup) return;   // ดูไฟล์สำรองอยู่ ไม่ดึงข้อมูลออนไลน์มาปน
+  const len = diffDays(state.start, state.end) + 1;
+  const needS = addDays(state.start, -len), needE = state.end;   // ช่วงปัจจุบัน + ช่วงก่อนหน้า (ความยาวเท่ากัน)
+  const ranges = force ? [[needS, needE]] : missingRanges(needS, needE);
+  if (!ranges.length) return;
+  if (!fbDb) { state.warn = 'ออฟไลน์อยู่ จึงแสดงเฉพาะข้อมูลที่มีในเครื่องหรือในไฟล์ที่เปิด'; return; }
+  await authPromise;
+  for (const r of ranges) await fetchRange(r[0], r[1]);
+  state.loaded = mergeRanges(state.loaded.concat(ranges));
+  state.lastUpdate = new Date();
+  saveCache();
+}
+
+/* ---------- รายปี: โหลดทีละเดือน เฉพาะตอนกดปุ่ม ---------- */
+const yearStart = y => y + '-01-01';
+// ปีปัจจุบันนับถึงวันนี้ ปีที่ผ่านมาแล้วนับครบถึง 31 ธ.ค.
+function yearEnd(y) { const e = y + '-12-31', t = todayYmd(); return e > t ? t : e; }
+function yearMissing(y) { return missingRanges(yearStart(y), yearEnd(y)); }
+
+// หั่นช่วงวันที่เป็นก้อนละไม่เกิน 1 เดือน
+function splitByMonth(s, e) {
+  const out = [];
+  let from = s;
+  while (from <= e) {
+    const lastDay = new Date(Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)), 0)).toISOString().slice(0, 10);
+    const to = lastDay < e ? lastDay : e;
+    add(out, [from, to]);
+    from = addDays(to, 1);
+  }
+  return out;
+}
+
+async function loadYear(y, force) {
+  if (state.yearBusy || state.backup) return;
+  if (!fbDb) { state.yearError = 'ออฟไลน์อยู่ โหลดเพิ่มไม่ได้ ใช้ได้เฉพาะข้อมูลที่เปิดจากไฟล์'; render(); return; }
+  const ranges = force ? [[yearStart(y), yearEnd(y)]] : yearMissing(y);
+  const chunks = [];
+  ranges.forEach(r => splitByMonth(r[0], r[1]).forEach(c => add(chunks, c)));
+  if (!chunks.length) { render(); return; }
+  state.yearBusy = true; state.yearDone = 0; state.yearTotal = chunks.length; state.yearError = '';
+  render();
+  try {
+    await authPromise;
+    for (const c of chunks) {
+      await fetchRange(c[0], c[1]);
+      state.loaded = mergeRanges(state.loaded.concat([c]));
+      state.lastUpdate = new Date();
+      state.yearDone++;
+      saveCache();   // เซฟทีละเดือน ถ้าเน็ตหลุดกลางทาง รอบหน้าจะโหลดต่อจากที่ค้างไว้
+      render();
+    }
+  } catch (e) {
+    state.yearError = (e && e.message) ? e.message : String(e);
+  }
+  state.yearBusy = false;
+  render();
+}
+
+/* ---------- บันทึก / เปิดไฟล์ข้อมูล (ใช้แบบออฟไลน์ได้) ----------
+   ไฟล์เก็บบิลที่ตัดข้อมูลลูกค้าออกแล้ว เหมือนกับที่จำไว้ในเครื่อง */
+function saveDataFile() {
+  if (state.backup) { alert('ตอนนี้กำลังดูไฟล์สำรอง ไม่สามารถบันทึกซ้ำได้ กรุณาออกจากโหมดดูไฟล์ก่อน'); return; }
+  if (!state.loaded.length) { alert('ยังไม่มีข้อมูลให้บันทึก กรุณาโหลดข้อมูลก่อน'); return; }
+  const data = { app: 'hopchafe-analytics', version: 1, savedAt: Date.now(), ranges: mergeRanges(state.loaded), bills: state.bills };
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'hopchafe_data_' + todayYmd() + '.json';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ตรวจและคัดลอกเฉพาะฟิลด์ที่รู้จักจากบิลในไฟล์ (กันไฟล์ที่แก้ผิดหรือมีข้อมูลแปลกปลอม)
+function cleanBill(b) {
+  if (!b || typeof b !== 'object' || !Array.isArray(b.items) || typeof b.date !== 'string') return null;
+  const out = {
+    id: String(b.id), queueNo: b.queueNo == null ? null : b.queueNo, ts: Number(b.ts), payment: String(b.payment || ''),
+    total: Number(b.total), codPending: b.codPending === true, codCash: Number(b.codCash) || 0, codTransfer: Number(b.codTransfer) || 0,
+    cancelled: b.cancelled === true, estimated: b.estimated === true,
+    problems: Array.isArray(b.problems) ? b.problems.map(String) : [],
+    valid: b.valid === true, date: b.date, hour: Number(b.hour), items: []
+  };
+  for (const it of b.items) {
+    if (!it || !isFinite(Number(it.qty)) || !isFinite(Number(it.base))) return null;
+    out.items.push({
+      name: String(it.name || ''), qty: Number(it.qty), base: Number(it.base), discount: Number(it.discount) || 0,
+      tops: Array.isArray(it.tops) ? it.tops.map(t => ({ name: String(t.name || ''), price: Number(t.price) || 0, qty: Number(t.qty) || 1 })) : []
+    });
+  }
+  return out;
+}
+
+async function openDataFile(file) {
+  let d;
+  try { d = JSON.parse(await file.text()); } catch (e) { alert('ไฟล์นี้ไม่ใช่ไฟล์ข้อมูลของระบบ'); return; }
+  const ymd = /^\d{4}-\d{2}-\d{2}$/;
+  const okRanges = d && Array.isArray(d.ranges) && d.ranges.every(r => Array.isArray(r) && ymd.test(r[0]) && ymd.test(r[1]) && r[0] <= r[1]);
+  if (!d || d.app !== 'hopchafe-analytics' || d.version !== 1 || !d.bills || typeof d.bills !== 'object' || !okRanges) {
+    alert('ไฟล์นี้ไม่ใช่ไฟล์ข้อมูลของระบบ หรือเป็นไฟล์ที่เสียหาย'); return;
+  }
+  const incoming = {};
+  let skipped = 0;
+  Object.keys(d.bills).forEach(k => { const b = cleanBill(d.bills[k]); if (b) incoming[b.id] = b; else skipped++; });
+  // โหมดดูไฟล์สำรอง: เก็บข้อมูลออนไลน์เดิมไว้ข้างๆ แล้วแสดงข้อมูลจากไฟล์แทน
+  // ไฟล์ไม่ถูกผสมหรือเขียนทับข้อมูลออนไลน์/ที่จำไว้ในเครื่อง และออกจากโหมดนี้แล้วข้อมูลเดิมกลับมาเหมือนเดิม
+  if (!state.backup) {
+    liveStash = { bills: state.bills, loaded: state.loaded, lastUpdate: state.lastUpdate, start: state.start, end: state.end, preset: state.preset };
+  }
+  const ranges = mergeRanges(d.ranges);
+  const last = ranges[ranges.length - 1];
+  state.bills = incoming;
+  state.loaded = ranges;
+  state.lastUpdate = new Date(Number(d.savedAt) || Date.now());
+  state.backup = { savedAt: state.lastUpdate, name: file.name };
+  state.warn = ''; state.yearError = '';
+  // ให้ช่วงวันที่ที่แสดงอยู่ในข้อมูลของไฟล์ (30 วันล่าสุดในไฟล์)
+  state.end = last[1];
+  state.start = last[0] > addDays(last[1], -29) ? last[0] : addDays(last[1], -29);
+  state.preset = '';
+  syncInputs();
+  render();
+  alert('เปิดไฟล์เรียบร้อย (โหมดดูอย่างเดียว ไม่กระทบข้อมูลออนไลน์)' + (skipped ? ' ข้ามบิลที่ข้อมูลเสียหาย ' + skipped + ' บิล' : ''));
+}
+
+function exitBackup() {
+  if (!state.backup || !liveStash) return;
+  state.bills = liveStash.bills; state.loaded = liveStash.loaded; state.lastUpdate = liveStash.lastUpdate;
+  state.start = liveStash.start; state.end = liveStash.end; state.preset = liveStash.preset;
+  state.backup = null; liveStash = null; state.warn = '';
+  syncInputs();
+  refresh(false);
+}
+
+async function refresh(force) {
+  if (state.start > state.end) { const t = state.start; state.start = state.end; state.end = t; syncInputs(); }
+  state.loading = true; state.error = null; state.warn = ''; render();
+  try { await ensureLoaded(force); }
+  catch (e) {
+    const msg = (e && e.message) ? e.message : String(e);
+    // ถ้ามีข้อมูลในเครื่องอยู่แล้ว ให้ใช้ดูต่อได้ แค่เตือนว่าเชื่อมต่อไม่ได้
+    if (state.loaded.length) state.warn = 'เชื่อมต่อ Firebase ไม่ได้ จึงแสดงเฉพาะข้อมูลที่มีอยู่ในเครื่อง (' + msg + ')';
+    else state.error = msg;
+  }
+  state.loading = false; render();
+}
+
+/* =====================================================================
+   วิเคราะห์ข้อมูล
+   ===================================================================== */
+function stats(s, e) {
+  const o = {
+    s: s, e: e, counted: [], pending: [], cancelled: [], estimated: 0,
+    revenue: 0, cups: 0, discount: 0, discountCount: 0, baseRev: 0, topRev: 0, pendingAmt: 0,
+    byDay: {}, menus: {}, toppings: {}, lines: [],
+    hourRev: new Array(24).fill(0), hourBills: new Array(24).fill(0), hourCups: new Array(24).fill(0),
+    dowRev: new Array(7).fill(0), dowBills: new Array(7).fill(0), dowDays: [{}, {}, {}, {}, {}, {}, {}],
+    heat: [0, 1, 2, 3, 4, 5, 6].map(() => new Array(24).fill(0)),
+    pay: { cash: { n: 0, rev: 0 }, transfer: { n: 0, rev: 0 }, cod: { n: 0, rev: 0, cash: 0, transfer: 0 }, other: { n: 0, rev: 0 } }
+  };
+  Object.keys(state.bills).forEach(k => {
+    const b = state.bills[k];
+    if (!b.valid || b.date < s || b.date > e) return;
+    if (b.cancelled) { add(o.cancelled, b); return; }
+    if (b.codPending) { add(o.pending, b); o.pendingAmt += b.total; return; }
+    add(o.counted, b);
+    if (b.estimated) o.estimated++;
+    o.revenue += b.total;
+    const d = o.byDay[b.date] || (o.byDay[b.date] = { rev: 0, bills: 0, cups: 0 });
+    d.rev += b.total; d.bills++;
+    const dw = dowMon(b.date);
+    o.hourRev[b.hour] += b.total; o.hourBills[b.hour]++;
+    o.dowRev[dw] += b.total; o.dowBills[dw]++; o.dowDays[dw][b.date] = 1;
+    o.heat[dw][b.hour]++;
+    // วิธีชำระเงิน
+    const p = b.payment;
+    if (p === 'เงินสด') { o.pay.cash.n++; o.pay.cash.rev += b.total; }
+    else if (p.indexOf('โอน') === 0) { o.pay.transfer.n++; o.pay.transfer.rev += b.total; }
+    else if (p.indexOf('เก็บเงินปลายทาง') === 0) { o.pay.cod.n++; o.pay.cod.rev += b.total; o.pay.cod.cash += b.codCash; o.pay.cod.transfer += b.codTransfer; }
+    else { o.pay.other.n++; o.pay.other.rev += b.total; }
+    // รายการสินค้า
+    b.items.forEach(it => {
+      o.cups += it.qty; d.cups += it.qty; o.hourCups[b.hour] += it.qty;
+      o.baseRev += it.base;
+      if (it.discount > 0) { o.discount += it.discount; o.discountCount++; }
+      const m = o.menus[it.name] || (o.menus[it.name] = { qty: 0, rev: 0 });
+      m.qty += it.qty; m.rev += it.base;
+      add(o.lines, { date: b.date, name: it.name, qty: it.qty, base: it.base, hour: b.hour, tops: it.tops.map(t => ({ name: t.name, qty: t.qty * it.qty })) });
+      it.tops.forEach(t => {
+        const q = t.qty * it.qty, r = t.price * t.qty * it.qty;
+        const tt = o.toppings[t.name] || (o.toppings[t.name] = { qty: 0, rev: 0 });
+        tt.qty += q; tt.rev += r; o.topRev += r;
+      });
+    });
+  });
+  o.bills = o.counted.length;
+  // ข้อมูลย้อนหลังที่กรอกเอง (รายเดือน): รวมเข้ายอดเมื่อ "ทั้งเดือน" อยู่ในช่วงที่เลือก (เก็บแยกไฟล์/แยกที่เก็บ ไม่ปนกับข้อมูล POS)
+  const mm = { rev: 0, cups: 0, cash: 0, transfer: 0, other: 0, tiers: {}, months: [], partial: [] };
+  Object.keys(state.manual).forEach(k => {
+    const r = state.manual[k];
+    if (!r || !((r.income || 0) || (r.cups || 0))) return;
+    const ms = k + '-01', me = addDays(nextMonthKey(k) + '-01', -1);
+    if (me < s || ms > e) return;
+    if (ms < s || me > e) { mm.partial.push(r); return; }
+    mm.months.push(r);
+    mm.rev += r.income || 0; mm.cups += r.cups || 0; mm.cash += r.cash || 0; mm.transfer += r.transfer || 0;
+    const rest = (r.income || 0) - (r.cash || 0) - (r.transfer || 0);
+    if (rest > 0.005) mm.other += rest;   // รายรับรุ่นเก่าที่ยังไม่แยกเงินสด/โอน
+    [12, 20, 25, 29, 35].forEach(pr => { if (r['p' + pr]) mm.tiers[pr] = (mm.tiers[pr] || 0) + r['p' + pr]; });
+  });
+  o.manual = mm;
+  o.revenue += mm.rev; o.cups += mm.cups;
+  o.pay.cash.rev += mm.cash; o.pay.transfer.rev += mm.transfer; o.pay.other.rev += mm.other;
+  o.aov = o.bills ? (o.revenue - mm.rev) / o.bills : 0;   // เฉลี่ยต่อบิล คิดจากยอดที่มีบิลเท่านั้น
+  o.avgCup = o.cups ? o.revenue / o.cups : 0;
+  return o;
+}
+
+function allDays(s, e) { const r = []; for (let d = s; d <= e; d = addDays(d, 1)) add(r, d); return r; }
+function bucketList(s, e, g) { const seen = {}, out = []; allDays(s, e).forEach(d => { const k = bucketOf(d, g); if (!seen[k]) { seen[k] = 1; add(out, k); } }); return out; }
+function dayStatsByBucket(o, g) {
+  const r = {};
+  Object.keys(o.byDay).forEach(d => { const k = bucketOf(d, g); const x = r[k] || (r[k] = { rev: 0, bills: 0, cups: 0 }); x.rev += o.byDay[d].rev; x.bills += o.byDay[d].bills; x.cups += o.byDay[d].cups; });
+  if (g === 'month' && o.manual) o.manual.months.forEach(m => { const x = r[m.date] || (r[m.date] = { rev: 0, bills: 0, cups: 0 }); x.rev += m.income || 0; x.cups += m.cups || 0; x.man = (x.man || 0) + (m.income || 0); });
+  return r;
+}
+
+/* =====================================================================
+   ส่วนประกอบหน้าจอ
+   ===================================================================== */
+function delta(cur, prev, lowerIsBetter) {
+  if (!(prev > 0)) return '<span>เทียบช่วงก่อน: —</span>';
+  const ch = (cur - prev) / prev * 100;
+  const good = lowerIsBetter ? ch <= 0 : ch >= 0;
+  const arrow = ch >= 0 ? '▲' : '▼';
+  return '<span class="' + (good ? 'up' : 'down') + '">' + arrow + ' ' + fmtN(Math.abs(ch), 1) + '%</span> <span>เทียบช่วงก่อน</span>';
+}
+function kpi(label, value, sub, tip) {
+  return '<div class="kpi"><div class="kl">' + esc(label) + (tip ? '<button class="i" data-tip="' + esc(tip) + '">i</button>' : '') + '</div><div class="kv">' + value + '</div><div class="kd">' + sub + '</div></div>';
+}
+function cardStart(title, desc, right) {
+  return '<div class="card"><div class="ch"><div><h3>' + esc(title) + '</h3>' + (desc ? '<p>' + esc(desc) + '</p>' : '') + '</div>' + (right || '') + '</div>';
+}
+function granSwitch(noYear) {
+  const opts = [['day', 'รายวัน'], ['week', 'รายสัปดาห์'], ['month', 'รายเดือน']];
+  if (!noYear) opts.push(['year', 'ทั้งปี']);
+  const now = state.tab === 'year' ? 'year' : state.gran;
+  return '<div class="seg">' + opts.map(o => '<button class="btn sm' + (now === o[0] ? ' on' : '') + '" data-g="' + o[0] + '">' + o[1] + '</button>').join('') + '</div>';
+}
+function chartBox(id, tall) { return '<div class="chart' + (tall ? ' tall' : '') + '"><canvas id="' + id + '"></canvas></div>'; }
+function mkChart(id, cfg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (typeof Chart === 'undefined') {   // ออฟไลน์และเบราว์เซอร์ยังไม่เคยจำตัววาดกราฟไว้
+    el.parentNode.innerHTML = '<div class="state" style="padding:20px">กราฟต้องใช้อินเทอร์เน็ตอย่างน้อยหนึ่งครั้ง (ตารางใช้ได้ตามปกติ)</div>';
+    return;
+  }
+  cfg.options = cfg.options || {};
+  const keys = chartKeys[id];
+  if (keys) {   // กดแท่งกราฟแล้วเด้งรายละเอียด
+    cfg.options.onClick = (ev, els) => { if (els && els.length && keys[els[0].index] != null) openDetail(keys[els[0].index]); };
+    cfg.options.onHover = (ev, els) => { if (ev && ev.native && ev.native.target) ev.native.target.style.cursor = (els && els.length) ? 'pointer' : 'default'; };
+  }
+  cfg.options.responsive = true; cfg.options.maintainAspectRatio = false;
+  charts[charts.length] = new Chart(el, cfg);
+}
+function killCharts() { charts.forEach(c => c.destroy()); charts = []; chartKeys = {}; }
+
+/* ตาราง: เรียงลำดับได้ + ส่งออก CSV */
+function tableCard(id, title, desc, cols, rows) {
+  tables[id] = { title: title, cols: cols, rows: rows };
+  return cardStart(title, desc, '<button class="btn sm" data-csv="' + id + '">⬇ ดาวน์โหลด CSV</button>') + '<div class="tw" id="tw-' + id + '">' + tableInner(id) + '</div></div>';
+}
+function tableInner(id) {
+  const t = tables[id]; let rows = t.rows.slice();
+  const so = tableSort[id];
+  if (so) { const c = t.cols[so.i]; rows.sort((a, b) => { const x = c.v(a), y = c.v(b); const r = (typeof x === 'number' && typeof y === 'number') ? x - y : String(x).localeCompare(String(y), 'th'); return so.asc ? r : -r; }); }
+  if (!rows.length) return '<div class="state" style="padding:24px">ไม่มีข้อมูลในช่วงนี้</div>';
+  let h = '<table><thead><tr>' + t.cols.map((c, i) => '<th class="' + (c.n ? 'n' : '') + '" data-sort="' + id + '|' + i + '">' + esc(c.l) + (so && so.i === i ? (so.asc ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr></thead><tbody>';
+  rows.forEach(r => { h += '<tr>' + t.cols.map(c => '<td class="' + (c.n ? 'n' : '') + '">' + (c.f ? c.f(r) : esc(c.v(r))) + '</td>').join('') + '</tr>'; });
+  return h + '</tbody></table>';
+}
+function downloadCSV(id) {
+  const t = tables[id]; if (!t) return;
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const cols = t.cols.filter(c => !c.noCsv);
+  let csv = cols.map(c => q(c.l)).join(',') + '\n';
+  t.rows.forEach(r => { csv += cols.map(c => q(c.v(r))).join(',') + '\n'; });
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'hopchafe_' + id + '_' + (state.tab === 'year' ? state.year : state.tab === 'stock' ? todayYmd() : state.tab === 'manual' ? state.mUI.year : state.start + '_' + state.end) + '.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* =====================================================================
+   หน้าต่างๆ
+   ===================================================================== */
+/* ---------- ป๊อปอัพรายละเอียดของแท่งกราฟ / แถวตาราง ---------- */
+let modalKey = null;
+
+// ช่วงวันที่จริงของแท่งนั้น (ตัดตามช่วงที่กำลังดูอยู่ และไม่เกินวันนี้)
+function bucketRange(key, g) {
+  let s0 = key, e0 = key;
+  if (g === 'week') e0 = addDays(key, 6);
+  if (g === 'month') {
+    s0 = key + '-01';
+    e0 = new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  }
+  const c = detailCtx;
+  const lo = c.from > s0 ? c.from : s0;
+  let hi = c.to < e0 ? c.to : e0;
+  const t = todayYmd();
+  if (hi > t) hi = t;
+  return [lo, hi < lo ? lo : hi];
+}
+
+// ย้อนกลับ 1 รอบ: วัน/สัปดาห์ = 7 วัน, เดือน = 1 เดือน (วันที่เดียวกัน ถ้าเดือนก่อนสั้นกว่าให้ใช้วันสุดท้าย)
+function shiftBack(ymd, g) {
+  if (g !== 'month') return addDays(ymd, -7);
+  let y = Number(ymd.slice(0, 4)), m = Number(ymd.slice(5, 7)) - 1;
+  const d = Number(ymd.slice(8, 10));
+  if (m === 0) { y--; m = 12; }
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return y + '-' + String(m).padStart(2, '0') + '-' + String(Math.min(d, last)).padStart(2, '0');
+}
+
+// หาแท่งที่สูง/ต่ำผิดปกติ: เทียบกับ "ค่ากลาง" (มัธยฐาน) ของแท่งที่มียอดขาย แล้วดูว่าห่างจากความแกว่งปกติมากเกินไปหรือไม่
+// ใช้วิธี modified z-score (ห่างเกิน 3.5) ซึ่งไม่ถูกวันที่ผิดปกติสุดโต่งวันเดียวดึงเกณฑ์จนมองไม่เห็นวันผิดปกติอื่น ต้องมีอย่างน้อย 7 แท่ง
+function findAnomalies(keys, revOf) {
+  const flags = {};
+  const vals = keys.map(revOf).filter(v => v > 0);
+  if (vals.length < 7) return flags;
+  const median = arr => { const a = arr.slice().sort((x, y) => x - y), m = Math.floor(a.length / 2); return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+  const med = median(vals);
+  const devs = vals.map(v => Math.abs(v - med));
+  let spread = median(devs) / 0.6745;                                   // ความแกว่งปกติ (จาก MAD)
+  if (!(spread > 0)) spread = devs.reduce((x, y) => x + y, 0) / devs.length * 1.2533;   // ถ้าข้อมูลซ้ำกันมากจน MAD = 0 ใช้ค่าเบี่ยงเบนเฉลี่ยแทน
+  if (!(spread > 0)) return flags;
+  keys.forEach(k => { const v = revOf(k); if (v > 0 && Math.abs(v - med) / spread > 3.5) flags[k] = v > med ? 'high' : 'low'; });
+  return flags;
+}
+const barColors = (keys, flags, base) => keys.map(k => flags[k] === 'high' ? '#12B76A' : flags[k] === 'low' ? '#F04438' : base);
+function anomalyCaption(keys, flags, revOf) {
+  const n = keys.filter(k => revOf(k) > 0).length;
+  const found = Object.keys(flags).length;
+  let t;
+  if (n < 7) t = 'ต้องมีอย่างน้อย 7 แท่งที่มียอดขาย ถึงจะเทียบความผิดปกติได้';
+  else if (!found) t = 'ไม่มีแท่งที่ผิดปกติในช่วงนี้';
+  else t = 'พบ ' + found + ' แท่งที่ผิดปกติ';
+  return '<p class="cap">🟢 สูงกว่าปกติมาก • 🔴 ต่ำกว่าปกติมาก — เทียบกับค่ากลาง (มัธยฐาน) ของแท่งที่มียอดขายในช่วงนี้ ถ้าห่างมากกว่าความแกว่งปกติอย่างชัดเจนจะทำสี • ' + t + ' • กดแท่งเพื่อดูรายละเอียด</p>';
+}
+
+function openDetail(key) {
+  const c = detailCtx;
+  if (!c) return;
+  const g = c.g;
+  const rg = bucketRange(key, g);
+  const b = stats(rg[0], rg[1]);   // คำนวณจากบิลของช่วงนี้โดยตรง
+  modalKey = key;
+  const unit = g === 'day' ? 'วัน' : g === 'week' ? 'สัปดาห์' : 'เดือน';
+  const title = (g === 'day' ? DOW_SHORT[dowMon(key)] + ' ' : '') + labelBucket(key, g);
+
+  // ราคาแก้ว / เมนู / ท็อปปิ้ง / ชั่วโมงขายดี
+  const tiers = {};
+  b.lines.forEach(l => {
+    const price = l.qty ? Math.round(l.base / l.qty * 100) / 100 : 0;
+    const t = tiers[price] || (tiers[price] = { price: price, cups: 0, rev: 0 });
+    t.cups += l.qty; t.rev += l.base;
+  });
+  Object.keys(b.manual.tiers).forEach(pr => { const t = tiers[pr] || (tiers[pr] = { price: Number(pr), cups: 0, rev: 0 }); t.cups += b.manual.tiers[pr]; t.rev += Number(pr) * b.manual.tiers[pr]; });   // แก้วแยกราคาจากข้อมูลย้อนหลัง
+  let peak = -1;
+  b.hourCups.forEach((v, i) => { if (v > 0 && (peak < 0 || v > b.hourCups[peak])) peak = i; });
+
+  // เทียบค่าเฉลี่ยของช่วงที่แสดง (เฉพาะแท่งที่มียอดขาย)
+  const ds = dayStatsByBucket(c.cur, g);
+  let avgTxt = '';
+  const withSales = c.keys.filter(k => ds[k] && ds[k].rev > 0);
+  if (withSales.length > 1 && b.revenue > 0) {
+    let sum = 0; withSales.forEach(k => { sum += ds[k].rev; });
+    const avg = sum / withSales.length, ch = (b.revenue - avg) / avg * 100;
+    avgTxt = '<p style="margin:6px 0 0;font-size:13.5px">เทียบค่าเฉลี่ยต่อ' + unit + 'ที่มียอดขายในช่วงนี้ (' + fmtB(avg) + '): <b class="' + (ch >= 0 ? 'up' : 'down') + '">' + (ch >= 0 ? '▲ สูงกว่า ' : '▼ ต่ำกว่า ') + fmtN(Math.abs(ch), 1) + '%</b></p>';
+  }
+
+  // เทียบรอบก่อน (วัน = วันเดียวกันของสัปดาห์ก่อน, สัปดาห์ = สัปดาห์ก่อน, เดือน = เดือนก่อนช่วงเดียวกัน)
+  const ps = shiftBack(rg[0], g), pe = shiftBack(rg[1], g);
+  const rangeTxt = ps === pe ? labelDay(ps) : labelDay(ps) + '–' + labelDay(pe);
+  const pLabel = g === 'day' ? DOW_SHORT[dowMon(ps)] + ' สัปดาห์ก่อน (' + rangeTxt + ')' : g === 'week' ? 'สัปดาห์ก่อนหน้า (' + rangeTxt + ')' : 'เดือนก่อน ช่วงเดียวกัน (' + rangeTxt + ')';
+  const chgTxt = (a, p) => p > 0 ? '<b class="' + (a >= p ? 'up' : 'down') + '">' + (a >= p ? '▲ ' : '▼ ') + fmtN(Math.abs((a - p) / p * 100), 1) + '%</b>' : '—';
+  let cmpTxt;
+  if (missingRanges(ps, pe).length) cmpTxt = 'ยังไม่ได้โหลดข้อมูลช่วงนั้น';
+  else {
+    const pb = stats(ps, pe);
+    cmpTxt = pb.revenue > 0
+      ? 'รายรับ ' + fmtB(pb.revenue) + ' → ' + chgTxt(b.revenue, pb.revenue) + ' • แก้ว ' + fmtN(pb.cups) + ' → ' + chgTxt(b.cups, pb.cups)
+      : 'ช่วงนั้นไม่มียอดขายให้เทียบ';
+  }
+  const cmpBox = '<p style="margin:6px 0 0;font-size:13.5px">เทียบ' + esc(pLabel) + ': ' + cmpTxt + '</p>';
+
+  const tbl = (head, rows) => '<div class="tw"><table><thead><tr>' + head.map((h, i) => '<th class="' + (i ? 'n' : '') + '">' + h + '</th>').join('') + '</tr></thead><tbody>' +
+    rows.map(r => '<tr>' + r.map((v, i) => '<td class="' + (i ? 'n' : '') + '">' + v + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+
+  const idx = c.keys.indexOf(key);
+  let h = '<div class="mnav"><button class="btn sm" data-nav="-1"' + (idx <= 0 ? ' disabled' : '') + '>◀ ก่อนหน้า</button><button class="btn sm" data-nav="1"' + (idx < 0 || idx >= c.keys.length - 1 ? ' disabled' : '') + '>ถัดไป ▶</button></div>' +
+    '<h3>' + esc(title) + '</h3><p style="margin:0;color:var(--mute);font-size:13px">รายละเอียดการขาย</p>' +
+    (c.flags && c.flags[key] ? '<span class="bdg ' + (c.flags[key] === 'high' ? 'hi' : 'lo') + '">' + (c.flags[key] === 'high' ? '🟢 สูงกว่าปกติมาก' : '🔴 ต่ำกว่าปกติมาก') + '</span>' : '') +
+    '<div class="mkpi">' +
+    '<div><span>รายรับ</span><b>' + fmtB(b.revenue) + '</b></div>' +
+    '<div><span>จำนวนแก้ว</span><b>' + fmtN(b.cups) + ' แก้ว</b></div>' +
+    '<div><span>จำนวนบิล</span><b>' + fmtN(b.bills) + ' บิล</b></div>' +
+    '<div><span>เฉลี่ยต่อแก้ว</span><b>' + (b.cups ? fmtB(b.revenue / b.cups, 2) : '—') + '</b></div></div>' + avgTxt + cmpBox +
+    (peak < 0 ? '' : '<p style="margin:6px 0 0;font-size:13.5px">ช่วงเวลาขายดีที่สุด: <b>' + String(peak).padStart(2, '0') + ':00–' + String(peak).padStart(2, '0') + ':59</b> (' + fmtN(b.hourCups[peak]) + ' แก้ว)</p>');
+  if (b.manual.months.length) h += '<div class="note" style="margin-top:12px">ตัวเลขนี้รวมข้อมูลย้อนหลังที่กรอกเอง (รายเดือน) ' + fmtB(b.manual.rev, 2) + ' แล้ว — ข้อมูลส่วนนี้ไม่มีรายเมนู/ท็อปปิ้ง/ชั่วโมง</div>';
+  if (!b.lines.length && !b.manual.months.length) {
+    h += '<p style="margin-top:16px;color:var(--mute)">ไม่มียอดขายในช่วงนี้</p>';
+  } else {
+    h += '<h4>แก้วแต่ละราคา (ไม่รวมท็อปปิ้ง)</h4>' + tbl(['ราคาต่อแก้ว', 'จำนวนแก้ว', 'รวม (฿)'],
+      Object.keys(tiers).map(k => tiers[k]).sort((x, y) => y.cups - x.cups).map(t => [fmtB(t.price, t.price % 1 ? 2 : 0), fmtN(t.cups), fmtN(t.rev, 2)]));
+    const mn = Object.keys(b.menus).sort((x, y) => b.menus[y].qty - b.menus[x].qty);
+    if (mn.length) h += '<h4>แต่ละเมนูขายได้กี่แก้ว</h4>' + tbl(['เมนู', 'จำนวนแก้ว', 'รวม (฿)'], mn.map(n => [esc(n), fmtN(b.menus[n].qty), fmtN(b.menus[n].rev, 2)]));
+    const tn = Object.keys(b.toppings).sort((x, y) => b.toppings[y].qty - b.toppings[x].qty);
+    if (tn.length) h += '<h4>ท็อปปิ้งที่ขายได้</h4>' + tbl(['ท็อปปิ้ง', 'จำนวน'], tn.map(n => [esc(n), fmtN(b.toppings[n].qty)]));
+    const pay = [['เงินสด', b.pay.cash], ['โอน/พร้อมเพย์', b.pay.transfer], ['เก็บเงินปลายทาง', b.pay.cod], ['อื่นๆ', b.pay.other]].filter(x => x[1].n > 0 || x[1].rev > 0);
+    if (pay.length) h += '<h4>ยอดแยกตามวิธีชำระเงิน</h4>' + tbl(['วิธีชำระ', 'จำนวนบิล', 'ยอด (฿)'], pay.map(x => [x[0], x[1].n ? fmtN(x[1].n) : '—', fmtN(x[1].rev, 2)]));
+  }
+  $('#modalBody').innerHTML = h;
+  $('#modal').hidden = false;
+  $('.mbox').scrollTop = 0;
+}
+function closeDetail() { $('#modal').hidden = true; modalKey = null; }
+function navDetail(step) {
+  const c = detailCtx;
+  if (!c || modalKey == null) return;
+  const k = c.keys[c.keys.indexOf(modalKey) + step];
+  if (k != null) openDetail(k);
+}
+
+function heroDelta(cur, prev) {
+  if (!(prev > 0)) return '<span>เทียบช่วงก่อน: —</span>';
+  const ch = (cur - prev) / prev * 100;
+  return '<span>' + (ch >= 0 ? '▲' : '▼') + ' ' + fmtN(Math.abs(ch), 1) + '% เทียบช่วงก่อนหน้า</span>';
+}
+
+function manualNote(cur, g) {   // บอกว่าข้อมูลย้อนหลังที่กรอกเองถูกรวมอย่างไร
+  const m = cur.manual;
+  if (!m) return '';
+  const lines = [];
+  if (m.months.length) {
+    lines.push('รวมข้อมูลย้อนหลังที่กรอกเอง ' + fmtB(m.rev, 2) + ' (' + fmtN(m.cups) + ' แก้ว) จาก ' + m.months.map(r => THMON[Number(r.date.slice(5, 7)) - 1] + ' ' + r.date.slice(0, 4)).join(', ') + ' ไว้ในตัวเลขรวมแล้ว' +
+      (g && g !== 'month' ? ' — ข้อมูลนี้เป็นรายเดือน ไม่มีรายวัน จึงไม่ปรากฏในกราฟ/ตารางรายวัน-รายสัปดาห์ (ดูได้ในมุมมองรายเดือนหรือทั้งปี)' : ''));
+  }
+  if (m.partial.length) lines.push('เดือน ' + m.partial.map(r => THMON[Number(r.date.slice(5, 7)) - 1] + ' ' + r.date.slice(0, 4)).join(', ') + ' มีข้อมูลย้อนหลังที่กรอกเอง แต่ช่วงที่เลือกไม่ครอบคลุมทั้งเดือน จึงยังไม่รวม');
+  return lines.length ? '<div class="note">' + lines.map(esc).join('<br>') + '</div>' : '';
+}
+
+function viewOverview(cur, prev) {
+  const g = state.gran;
+  let h = '<div class="hero"><div class="hl">รายรับรวม ' + labelDay(state.start) + ' – ' + labelDay(state.end) + '</div>' +
+    '<div class="hv">' + fmtB(cur.revenue) + '</div><div class="hs">' + heroDelta(cur.revenue, prev.revenue) + '<span>' + fmtN(cur.bills) + ' บิล • ' + fmtN(cur.cups) + ' แก้ว</span></div></div>';
+  h += manualNote(cur, g);
+  h += '<div class="kpis">' +
+    kpi('จำนวนบิล', fmtN(cur.bills), delta(cur.bills, prev.bills), 'จำนวนบิลที่นับเป็นรายรับ') +
+    kpi('จำนวนแก้ว', fmtN(cur.cups), delta(cur.cups, prev.cups), 'ผลรวมจำนวน (qty) ของทุกรายการในบิลที่นับเป็นรายรับ') +
+    kpi('ยอดเฉลี่ยต่อบิล', fmtB(cur.aov, 2), delta(cur.aov, prev.aov), 'รายรับรวม ÷ จำนวนบิล') +
+    kpi('ราคาเฉลี่ยต่อแก้ว', fmtB(cur.avgCup, 2), delta(cur.avgCup, prev.avgCup), 'รายรับรวม ÷ จำนวนแก้ว (รวมท็อปปิ้งและหักส่วนลดแล้ว)') +
+    kpi('ส่วนลดคูปอง', fmtB(cur.discount), '<span>' + fmtN(cur.discountCount) + ' ครั้ง</span>', 'ผลรวมค่า discount ของรายการในบิลที่นับเป็นรายรับ') +
+    '</div>';
+  const shownEnd = state.end > todayYmd() ? todayYmd() : state.end;   // ไม่แสดงวันในอนาคต
+  const bk = bucketList(state.start, shownEnd < state.start ? state.start : shownEnd, g), ds = dayStatsByBucket(cur, g);
+  chartKeys = { c_rev: bk };
+  const flags = findAnomalies(bk, k => (ds[k] || {}).rev || 0);
+  detailCtx = { cur: cur, g: g, keys: bk, from: state.start, to: state.end, flags: flags };
+  h += cardStart('ยอดขาย', 'กดที่แท่งกราฟหรือชื่อแถวในตารางเพื่อดูรายละเอียด — แท่งแต่ละอันคือรายรับรวมของ' + (g === 'day' ? 'วัน' : g === 'week' ? 'สัปดาห์ (จันทร์–อาทิตย์)' : 'เดือน'), granSwitch()) + chartBox('c_rev') + anomalyCaption(bk, flags, k => (ds[k] || {}).rev || 0) + '</div>';
+  const rows = bk.map(k => ({ k: k, rev: (ds[k] || {}).rev || 0, bills: (ds[k] || {}).bills || 0, cups: (ds[k] || {}).cups || 0 }));
+  h += tableCard('overview', 'ตารางยอดขาย' + (g === 'day' ? 'รายวัน' : g === 'week' ? 'รายสัปดาห์' : 'รายเดือน'), 'กดหัวตารางเพื่อเรียงลำดับ', [
+    { l: g === 'day' ? 'วัน' : g === 'week' ? 'สัปดาห์' : 'เดือน', v: r => r.k, f: r => '<a class="lk" data-pop="' + esc(r.k) + '">' + esc((g === 'day' ? DOW_SHORT[dowMon(r.k)] + ' ' : '') + labelBucket(r.k, g)) + '</a>' },
+    { l: 'จำนวนบิล', n: 1, v: r => r.bills, f: r => fmtN(r.bills) },
+    { l: 'จำนวนแก้ว', n: 1, v: r => r.cups, f: r => fmtN(r.cups) },
+    { l: 'รายรับ (฿)', n: 1, v: r => Math.round(r.rev * 100) / 100, f: r => fmtN(r.rev, 2) }
+  ], rows);
+  setTimeout(() => mkChart('c_rev', { type: 'bar', data: { labels: bk.map(k => labelBucket(k, g)), datasets: [{ label: 'รายรับ (฿)', data: rows.map(r => r.rev), backgroundColor: barColors(bk, flags, '#3B5BDB'), borderRadius: 4 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { callback: v => fmtN(v) } } } } }), 0);
+  return h;
+}
+
+function viewProducts(cur, prev) {
+  const g = state.gran;
+  const names = Object.keys(cur.menus);
+  const byQty = names.slice().sort((a, b) => cur.menus[b].qty - cur.menus[a].qty);
+  const byRev = names.slice().sort((a, b) => cur.menus[b].rev - cur.menus[a].rev);
+  const topNames = Object.keys(cur.toppings);
+  let h = '<div class="kpis">' +
+    kpi('จำนวนเมนูที่ขายได้', fmtN(names.length), '<span>เมนูที่มียอดขายในช่วงนี้</span>') +
+    kpi('เมนูขายดีที่สุด', byQty.length ? esc(byQty[0]) : '—', byQty.length ? '<span>' + fmtN(cur.menus[byQty[0]].qty) + ' แก้ว</span>' : '', 'เรียงตามจำนวนแก้ว') +
+    kpi('ยอดเครื่องดื่ม', fmtB(cur.baseRev), delta(cur.baseRev, prev.baseRev), 'ผลรวมยอดเครื่องดื่มก่อนท็อปปิ้ง (baseTotal) หลังหักส่วนลด') +
+    kpi('ยอดท็อปปิ้ง', fmtB(cur.topRev), delta(cur.topRev, prev.topRev), 'ผลรวม ราคาท็อปปิ้ง × จำนวนท็อปปิ้ง × จำนวนแก้ว') +
+    '</div>';
+  h += '<div class="grid g2">' +
+    cardStart('10 เมนูขายดี (ตามจำนวนแก้ว)', 'เมนูที่ขายได้จำนวนแก้วมากที่สุด') + chartBox('c_pq') + '</div>' +
+    cardStart('10 เมนูขายดี (ตามรายรับ)', 'เมนูที่สร้างยอดเครื่องดื่มสูงสุด (ไม่รวมท็อปปิ้ง)') + chartBox('c_pr') + '</div>' +
+    '</div>';
+  h += '<div class="grid g2">' +
+    cardStart('สัดส่วนเครื่องดื่ม vs ท็อปปิ้ง', 'แบ่งรายรับตามประเภทสินค้า') + chartBox('c_split') + '</div>' +
+    cardStart('แนวโน้ม 5 เมนูขายดี', 'จำนวนแก้วของแต่ละเมนูตามช่วงเวลา', granSwitch(true)) + chartBox('c_trend') + '</div>' +
+    '</div>';
+  const totalRev = cur.baseRev;
+  h += tableCard('menus', 'ตารางเมนูทั้งหมด', 'สัดส่วน = รายรับเมนูนั้น ÷ ยอดเครื่องดื่มรวม', [
+    { l: 'เมนู', v: r => r.name },
+    { l: 'จำนวนแก้ว', n: 1, v: r => r.qty, f: r => fmtN(r.qty) },
+    { l: 'รายรับ (฿)', n: 1, v: r => Math.round(r.rev * 100) / 100, f: r => fmtN(r.rev, 2) },
+    { l: 'สัดส่วน (%)', n: 1, v: r => Math.round(pct(r.rev, totalRev) * 10) / 10, f: r => fmtN(pct(r.rev, totalRev), 1) + '%' }
+  ], names.map(n => ({ name: n, qty: cur.menus[n].qty, rev: cur.menus[n].rev })));
+  h += tableCard('toppings', 'ตารางท็อปปิ้ง', 'จำนวน = จำนวนท็อปปิ้งที่ขายได้ทั้งหมด', [
+    { l: 'ท็อปปิ้ง', v: r => r.name },
+    { l: 'จำนวน', n: 1, v: r => r.qty, f: r => fmtN(r.qty) },
+    { l: 'รายรับ (฿)', n: 1, v: r => Math.round(r.rev * 100) / 100, f: r => fmtN(r.rev, 2) }
+  ], topNames.map(n => ({ name: n, qty: cur.toppings[n].qty, rev: cur.toppings[n].rev })));
+  setTimeout(() => {
+    const t10q = byQty.slice(0, 10), t10r = byRev.slice(0, 10);
+    mkChart('c_pq', { type: 'bar', data: { labels: t10q, datasets: [{ data: t10q.map(n => cur.menus[n].qty), backgroundColor: '#3B5BDB', borderRadius: 4 }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } } } });
+    mkChart('c_pr', { type: 'bar', data: { labels: t10r, datasets: [{ data: t10r.map(n => cur.menus[n].rev), backgroundColor: '#12B76A', borderRadius: 4 }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } } } });
+    mkChart('c_split', { type: 'doughnut', data: { labels: ['เครื่องดื่ม', 'ท็อปปิ้ง'], datasets: [{ data: [cur.baseRev, cur.topRev], backgroundColor: [C_DRINK, C_TOP] }] }, options: { plugins: { legend: { position: 'bottom' } } } });
+    const top5 = byQty.slice(0, 5), bk = bucketList(state.start, state.end, g);
+    const ser = top5.map((n, i) => { const m = {}; cur.lines.forEach(l => { if (l.name === n) { const k = bucketOf(l.date, g); m[k] = (m[k] || 0) + l.qty; } }); return { label: n, data: bk.map(k => m[k] || 0), borderColor: PALETTE[i], backgroundColor: PALETTE[i], tension: .25, pointRadius: 2 }; });
+    mkChart('c_trend', { type: 'line', data: { labels: bk.map(k => labelBucket(k, g)), datasets: ser }, options: { plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } } });
+  }, 0);
+  return h;
+}
+
+/* =====================================================================
+   หน้ารายปี
+   ===================================================================== */
+function viewYear() {
+  const y = state.year, thisYear = Number(todayYmd().slice(0, 4));
+  let opts = '';
+  for (let i = thisYear; i >= thisYear - 3; i--) opts += '<option value="' + i + '"' + (i === y ? ' selected' : '') + '>' + i + ' (พ.ศ. ' + (i + 543) + ')</option>';
+  const head = '<div class="yhead">' + granSwitch() + '<b>เลือกปี</b><select class="ysel" id="yearSel"' + (state.yearBusy ? ' disabled' : '') + '>' + opts + '</select></div>';
+
+  // กำลังโหลด
+  if (state.yearBusy) {
+    const w = state.yearTotal ? Math.round(state.yearDone / state.yearTotal * 100) : 0;
+    return head + cardStart('กำลังโหลดข้อมูลปี ' + y, 'โหลดทีละเดือน กรุณาอย่าปิดหน้านี้') +
+      '<div class="bar"><div style="width:' + w + '%"></div></div><p>โหลดแล้ว ' + state.yearDone + ' จาก ' + state.yearTotal + ' ช่วง</p></div>';
+  }
+
+  // ยังไม่ได้โหลดครบ
+  const miss = yearMissing(y);
+  if (miss.length) {
+    let days = 0;
+    miss.forEach(r => { days += diffDays(r[0], r[1]) + 1; });
+    if (state.backup) return head + '<div class="card"><div class="state"><div class="ic">🗓️</div><b>ไฟล์สำรองนี้มีข้อมูลปี ' + y + ' ไม่ครบทั้งปี</b>แสดงรายปีได้เฉพาะปีที่ไฟล์เก็บไว้ครบ</div></div>';
+    return head + '<div class="card"><div class="state"><div class="ic">🗓️</div><b>ยังไม่ได้โหลดข้อมูลปี ' + y + '</b>' +
+      'ต้องโหลดอีก ' + fmtN(days) + ' วัน (วันที่เคยโหลดไว้แล้วจะไม่ดึงซ้ำ)<br><br>' +
+      (state.yearError ? '<span class="down">โหลดไม่สำเร็จ: ' + esc(state.yearError) + '</span><br><br>' : '') +
+      '<button class="btn primary" data-act="loadYear">⬇ โหลดข้อมูลปี ' + y + '</button></div></div>';
+  }
+
+  // โหลดครบแล้ว -> สรุปทั้งปี
+  const s = yearStart(y), e = yearEnd(y), partial = e < y + '-12-31';
+  const cur = stats(s, e);
+  const py = y - 1;
+  let pe = partial ? py + e.slice(4) : py + '-12-31';
+  if (pe.slice(5) === '02-29') pe = py + '-02-28';
+  const prevOk = missingRanges(yearStart(py), pe).length === 0;   // ปีก่อนโหลดครบช่วงที่จะเทียบหรือยัง
+  const prev = prevOk ? stats(yearStart(py), pe) : null;
+  let cmp = '<span>เทียบปีก่อน: ยังไม่ได้โหลดข้อมูลปี ' + py + '</span>';
+  if (prev && prev.revenue > 0) {
+    const ch = (cur.revenue - prev.revenue) / prev.revenue * 100;
+    cmp = '<span>' + (ch >= 0 ? '▲' : '▼') + ' ' + fmtN(Math.abs(ch), 1) + '% เทียบ' + (partial ? 'ช่วงเดียวกันของ' : '') + 'ปี ' + py + '</span>';
+  } else if (prev) cmp = '<span>ปี ' + py + ' ไม่มียอดขายให้เทียบ</span>';
+
+  // เดือนที่แสดง: ปีปัจจุบันแสดงถึงเดือนนี้
+  const lastM = Number(e.slice(5, 7));
+  const mkeys = [];
+  for (let m = 1; m <= lastM; m++) add(mkeys, y + '-' + String(m).padStart(2, '0'));
+  const ds = dayStatsByBucket(cur, 'month');
+  const dayCount = {};
+  Object.keys(cur.byDay).forEach(d => { const k = monthKey(d); dayCount[k] = (dayCount[k] || 0) + 1; });
+  const mrows = mkeys.map((k, i) => {
+    const x = ds[k] || { rev: 0, bills: 0, cups: 0 };
+    const before = i > 0 ? (ds[mkeys[i - 1]] || { rev: 0 }).rev : 0;
+    return { k: k, i: i, rev: x.rev, mrev: x.man || 0, bills: x.bills, cups: x.cups, days: dayCount[k] || 0, chg: before > 0 ? (x.rev - before) / before * 100 : null };
+  });
+  let best = null;
+  mrows.forEach(r => { if (r.rev > 0 && (!best || r.rev > best.rev)) best = r; });
+  const activeDays = Object.keys(cur.byDay).length;
+
+  let h = head;
+  chartKeys = { c_ym: mkeys, c_yc: mkeys };
+  const yflags = findAnomalies(mkeys, k => (ds[k] || {}).rev || 0);
+  detailCtx = { cur: cur, g: 'month', keys: mkeys, from: s, to: e, flags: yflags };
+  h += '<div class="hero"><div class="hl">รายรับรวมทั้งปี ' + y + ' (พ.ศ. ' + (y + 543) + ')</div>' +
+    '<div class="hv">' + fmtB(cur.revenue) + '</div>' +
+    '<div class="hs">' + cmp + '<span>ข้อมูล ' + labelDay(s) + ' ถึง ' + labelDay(e) + (partial ? ' (ปีนี้ยังไม่จบ)' : '') + '</span></div></div>';
+
+  h += manualNote(cur, 'month');
+  h += '<div class="kpis">' +
+    kpi('จำนวนแก้วทั้งปี', fmtN(cur.cups), prev ? delta(cur.cups, prev.cups) : '', 'ผลรวมจำนวน (qty) ของทุกรายการในบิลที่นับเป็นรายรับ') +
+    kpi('จำนวนบิลทั้งปี', fmtN(cur.bills), prev ? delta(cur.bills, prev.bills) : '') +
+    kpi('เฉลี่ยต่อวันที่มีขาย', fmtB(activeDays ? (cur.revenue - cur.manual.rev) / activeDays : 0), '<span>' + fmtN(activeDays) + ' วันที่มีบิล</span>', 'รายรับจากบิลใน POS ÷ จำนวนวันที่มีบิลอย่างน้อย 1 ใบ (ไม่รวมข้อมูลย้อนหลังที่กรอกเอง)') +
+    kpi('เดือนที่ขายดีที่สุด', best ? THMON[best.i] : '—', best ? '<span>' + fmtB(best.rev) + '</span>' : '', 'เดือนที่รายรับรวมสูงสุดในปีนี้') +
+    kpi('ยอดเครื่องดื่ม', fmtB(cur.baseRev), '<span>ก่อนท็อปปิ้ง หลังหักส่วนลด</span>') +
+    kpi('ยอดท็อปปิ้ง', fmtB(cur.topRev), '<span>ราคา × จำนวนท็อปปิ้ง × จำนวนแก้ว</span>') +
+    '</div>';
+
+  // หมายเหตุข้อมูลที่ไม่นับ
+  let bad = 0;
+  Object.keys(state.bills).forEach(k => { const b = state.bills[k]; if (!b.valid && b.date >= s && b.date <= e) bad++; });
+  const notes = [];
+  if (cur.pending.length) notes.push('ค้างเก็บเงินปลายทาง ' + fmtN(cur.pending.length) + ' บิล (' + fmtB(cur.pendingAmt) + ') ยังไม่นับเป็นรายรับ');
+  if (cur.cancelled.length) notes.push('บิลที่ยกเลิก ' + fmtN(cur.cancelled.length) + ' บิล ไม่นับ');
+  if (bad) notes.push('บิลที่ข้อมูลผิดปกติ ' + fmtN(bad) + ' บิล ไม่นับ');
+  if (cur.estimated) notes.push('บิลเก่าที่ต้องประมาณแยกเครื่องดื่ม/ท็อปปิ้ง ' + fmtN(cur.estimated) + ' บิล');
+  if (notes.length) h += '<div class="note">' + notes.map(esc).join('<br>') + '</div>';
+
+  // ยอดขายประจำเดือน
+  h += '<div class="grid g2">' +
+    cardStart('รายรับรายเดือน', 'กดที่แท่งเพื่อดูรายละเอียดของเดือน') + chartBox('c_ym') + anomalyCaption(mkeys, yflags, k => (ds[k] || {}).rev || 0) + '</div>' +
+    cardStart('จำนวนแก้วรายเดือน', 'กดที่แท่งเพื่อดูรายละเอียดของเดือน') + chartBox('c_yc') + '</div>' +
+    '</div>';
+  h += tableCard('year_months', 'ยอดขายประจำเดือน ปี ' + y, 'กดชื่อเดือนเพื่อดูรายละเอียด • กดหัวตารางเพื่อเรียงลำดับ', [
+    { l: 'เดือน', v: r => r.i, f: r => '<a class="lk" data-pop="' + esc(r.k) + '">' + esc(THMON[r.i]) + '</a>' },
+    { l: 'จำนวนบิล', n: 1, v: r => r.bills, f: r => fmtN(r.bills) },
+    { l: 'จำนวนแก้ว', n: 1, v: r => r.cups, f: r => fmtN(r.cups) },
+    { l: 'วันที่มีขาย', n: 1, v: r => r.days, f: r => fmtN(r.days) },
+    { l: 'รายรับ (฿)', n: 1, v: r => Math.round(r.rev * 100) / 100, f: r => fmtN(r.rev, 2) },
+    { l: 'เฉลี่ย/วันที่มีขาย (฿)', n: 1, v: r => r.days ? Math.round((r.rev - r.mrev) / r.days) : 0, f: r => r.days ? fmtN((r.rev - r.mrev) / r.days, 0) : '—' },
+    { l: 'เทียบเดือนก่อน', n: 1, v: r => r.chg == null ? -9999 : Math.round(r.chg * 10) / 10, f: r => r.chg == null ? '—' : '<span class="' + (r.chg >= 0 ? 'up' : 'down') + '">' + (r.chg >= 0 ? '▲' : '▼') + ' ' + fmtN(Math.abs(r.chg), 1) + '%</span>' }
+  ], mrows);
+
+  // เมนู / แก้ว ประจำปี
+  const names = Object.keys(cur.menus).sort((a, b) => cur.menus[b].qty - cur.menus[a].qty);
+  h += cardStart('10 เมนูขายดีของปี ' + y, 'เรียงตามจำนวนแก้วทั้งปี') + chartBox('c_yt', true) + '</div>';
+  h += tableCard('year_menus', 'รายละเอียดเมนูและแก้วประจำปี', 'สัดส่วน = รายรับเมนูนั้น ÷ ยอดเครื่องดื่มรวมทั้งปี', [
+    { l: 'เมนู', v: r => r.name },
+    { l: 'จำนวนแก้ว', n: 1, v: r => r.qty, f: r => fmtN(r.qty) },
+    { l: 'รายรับ (฿)', n: 1, v: r => Math.round(r.rev * 100) / 100, f: r => fmtN(r.rev, 2) },
+    { l: 'ราคาเฉลี่ย/แก้ว (฿)', n: 1, v: r => r.qty ? Math.round(r.rev / r.qty * 100) / 100 : 0, f: r => r.qty ? fmtN(r.rev / r.qty, 2) : '—' },
+    { l: 'สัดส่วน (%)', n: 1, v: r => Math.round(pct(r.rev, cur.baseRev) * 10) / 10, f: r => fmtN(pct(r.rev, cur.baseRev), 1) + '%' }
+  ], names.map(n => ({ name: n, qty: cur.menus[n].qty, rev: cur.menus[n].rev })));
+
+  // เมนู x เดือน (จำนวนแก้ว)
+  const grid = {};
+  cur.lines.forEach(l => {
+    const mi = Number(l.date.slice(5, 7)) - 1;
+    const row = grid[l.name] || (grid[l.name] = new Array(12).fill(0));
+    row[mi] += l.qty;
+  });
+  const gcols = [{ l: 'เมนู', v: r => r.name }];
+  mkeys.forEach((k, i) => add(gcols, { l: THMON[i], n: 1, v: r => r.m[i], f: r => r.m[i] ? fmtN(r.m[i]) : '–' }));
+  add(gcols, { l: 'รวม', n: 1, v: r => r.qty, f: r => '<b>' + fmtN(r.qty) + '</b>' });
+  h += tableCard('year_matrix', 'จำนวนแก้วแต่ละเมนู แยกตามเดือน', 'ดูว่าเมนูไหนขายดีช่วงเดือนไหน', gcols,
+    names.map(n => ({ name: n, m: grid[n] || new Array(12).fill(0), qty: cur.menus[n].qty })));
+
+  const tn = Object.keys(cur.toppings).sort((a, b) => cur.toppings[b].qty - cur.toppings[a].qty);
+  h += tableCard('year_toppings', 'ท็อปปิ้งประจำปี', 'จำนวน = จำนวนท็อปปิ้งที่ขายได้ทั้งปี', [
+    { l: 'ท็อปปิ้ง', v: r => r.name },
+    { l: 'จำนวน', n: 1, v: r => r.qty, f: r => fmtN(r.qty) },
+    { l: 'รายรับ (฿)', n: 1, v: r => Math.round(r.rev * 100) / 100, f: r => fmtN(r.rev, 2) }
+  ], tn.map(n => ({ name: n, qty: cur.toppings[n].qty, rev: cur.toppings[n].rev })));
+
+  if (!state.backup) h += '<div class="card"><button class="btn sm" data-act="reloadYear">⟳ โหลดข้อมูลปี ' + y + ' ใหม่ทั้งหมด</button> <span class="upd">ใช้เมื่อสงสัยว่าตัวเลขไม่ตรงกับ POS (เช่นมีบิลเก่าถูกแก้ภายหลัง)</span></div>';
+
+  setTimeout(() => {
+    mkChart('c_ym', { type: 'bar', data: { labels: mkeys.map((k, i) => THMON[i]), datasets: [{ label: 'รายรับ (฿)', data: mrows.map(r => r.rev), backgroundColor: barColors(mkeys, yflags, '#3B5BDB'), borderRadius: 4 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { callback: v => fmtN(v) } } } } });
+    mkChart('c_yc', { type: 'bar', data: { labels: mkeys.map((k, i) => THMON[i]), datasets: [{ label: 'จำนวนแก้ว', data: mrows.map(r => r.cups), backgroundColor: '#12B76A', borderRadius: 4 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { callback: v => fmtN(v) } } } } });
+    const t10 = names.slice(0, 10);
+    mkChart('c_yt', { type: 'bar', data: { labels: t10, datasets: [{ label: 'จำนวนแก้ว', data: t10.map(n => cur.menus[n].qty), backgroundColor: '#3B5BDB', borderRadius: 4 }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } } } });
+  }, 0);
+  return h;
+}
+
+/* =====================================================================
+   หน้าบันทึกย้อนหลัง (กรอกเอง รายเดือน)
+   ===================================================================== */
+const netOf = r => (Number(r.income) || 0) - (Number(r.expense) || 0) - (Number(r.ice) || 0);   // ยอดสุทธิ = รายรับ − รายจ่าย − ค่าน้ำแข็ง
+const netHtml = n => '<span class="' + (n >= 0 ? 'up' : 'down') + '">' + (n < 0 ? '−' : '') + fmtB(Math.abs(n), 2) + '</span>';
+const monthLabel = k => THMON[Number(k.slice(5, 7)) - 1] + ' ' + k.slice(0, 4) + ' (พ.ศ. ' + (Number(k.slice(0, 4)) + 543) + ')';
+const nextMonthKey = k => { let y = Number(k.slice(0, 4)), m = Number(k.slice(5, 7)) + 1; if (m > 12) { m = 1; y++; } return y + '-' + String(m).padStart(2, '0'); };
+
+function viewManual() {
+  const ui = state.mUI, all = state.manual;
+  const ed = ui.editDate && all[ui.editDate] ? all[ui.editDate] : null;
+  const thisYear = Number(todayYmd().slice(0, 4));
+  // เดือนตั้งต้นของฟอร์ม: ถ้าไม่ได้ตั้งไว้ ใช้เดือนที่แล้ว (เพราะเป็นการกรอกย้อนหลัง)
+  let defKey = ui.nextMonth;
+  if (!defKey) { const t = todayYmd(); let y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)) - 1; if (m < 1) { m = 12; y--; } defKey = y + '-' + String(m).padStart(2, '0'); }
+  const v0 = x => x ? x : '';
+  const dr = ui.draft || (ed ? { year: ed.date.slice(0, 4), month: ed.date.slice(5, 7), cut: ed.cut || '', cups: v0(ed.cups), cash: v0(ed.cash), transfer: v0(ed.transfer), p12: v0(ed.p12), p20: v0(ed.p20), p25: v0(ed.p25), p29: v0(ed.p29), p35: v0(ed.p35), expense: v0(ed.expense), ice: v0(ed.ice), note: ed.note || '' }
+                              : { year: defKey.slice(0, 4), month: defKey.slice(5, 7), cut: '', cups: '', cash: '', transfer: '', p12: '', p20: '', p25: '', p29: '', p35: '', expense: '', ice: '', note: '' });
+  const nOf = x => (x === '' || x == null) ? 0 : (Number(x) || 0);
+  const legacyInc = ed && ed.cash == null && ed.transfer == null && ed.income ? ed.income : 0;   // รายรับของข้อมูลรุ่นเก่าที่ยังไม่แยกเงินสด/โอน
+  const incLive = (dr.cash === '' && dr.transfer === '' && legacyInc) ? legacyInc : nOf(dr.cash) + nOf(dr.transfer);
+  const live = incLive - nOf(dr.expense) - nOf(dr.ice);
+  let yopt = '', mopt = '';
+  for (let y = thisYear + 1; y >= thisYear - 10; y--) yopt += '<option value="' + y + '"' + (String(y) === String(dr.year) ? ' selected' : '') + '>' + y + ' (พ.ศ. ' + (y + 543) + ')</option>';
+  for (let m = 1; m <= 12; m++) mopt += '<option value="' + String(m).padStart(2, '0') + '"' + (Number(dr.month) === m ? ' selected' : '') + '>' + THMON[m - 1] + '</option>';
+  const num = (id, label, val, step, mode) => '<label>' + label + '<input type="number" id="' + id + '" min="0" step="' + step + '" inputmode="' + mode + '" value="' + esc(val) + '"></label>';
+
+  setTimeout(manTierUpdate, 0);
+  let h = '<div class="stk"><div class="stk-top"><h2>🗒️ บันทึกย้อนหลัง</h2></div>';
+  if (ui.msg && !ui.msgBad) h += '<div class="stk-low" style="background:#E6F8EF;border-color:#BFEBD3;color:#067647">✅ ' + esc(ui.msg) + '</div>';
+  if (!ui.open) {
+    h += '<div class="stk-acts" style="grid-template-columns:1fr"><button class="stk-big buy" data-act="mOpen">➕ บันทึกยอดของเดือนที่ขายออฟไลน์<small>กรอกจากสมุด/กระดาษ เดือนละ 1 ครั้ง</small></button></div>';
+  } else {
+    h += '<div class="card stk-form mfm"><div class="stk-top"><h2>' + (ed ? '✏️ แก้ไข ' + monthLabel(ed.date) : '➕ บันทึกเดือนใหม่') + '</h2><button class="btn sm" data-act="cancelManual">✕ ปิด</button></div>' +
+      '<div class="msec" style="margin-top:4px">① เดือนไหน</div><div class="mgrid">' +
+      '<label>ปี<select id="mFy">' + yopt + '</select></label><label>เดือน<select id="mFm">' + mopt + '</select></label>' +
+      '<label>วันที่ตัดยอดบิล<input type="date" id="mCut" value="' + esc(dr.cut) + '"></label></div>' +
+      '<div class="msec">② ยอดขาย</div><div class="mgrid">' +
+      num('mCups', 'ขายได้ทั้งหมด (แก้ว)', dr.cups, '1', 'numeric') + num('mCash', 'เงินสด (฿)', dr.cash, '0.01', 'decimal') + num('mTransfer', 'เงินโอน รวม (฿)', dr.transfer, '0.01', 'decimal') + '</div>' +
+      '<div class="msec">③ แก้วแยกตามราคา <span style="font-weight:400;color:var(--mute);font-size:12.5px">(กี่แก้ว)</span></div><div class="ptiles">' +
+      MAN_PRICES.map((pr, i) => '<label class="ptile c' + i + '"><b>' + pr + ' ฿</b><input type="number" id="mP' + pr + '" min="0" step="1" inputmode="numeric" placeholder="0" value="' + esc(dr['p' + pr]) + '"></label>').join('') + '</div>' +
+      '<div id="mTier" class="cap" style="margin:8px 2px 0"></div>' +
+      '<div class="msec">④ ค่าใช้จ่าย</div><div class="mgrid">' + num('mExpense', 'รายจ่าย (฿)', dr.expense, '0.01', 'decimal') + num('mIce', 'ค่าน้ำแข็ง (฿)', dr.ice, '0.01', 'decimal') + '</div>' +
+      '<div class="msec">⑤ หมายเหตุ <span style="font-weight:400;color:var(--mute);font-size:12.5px">(ไม่ใส่ก็ได้)</span></div><label><input type="text" id="mNote" maxlength="200" value="' + esc(dr.note) + '"></label>' +
+      '<div class="msum"><div>รายรับ (เงินสด + เงินโอน) = <b id="mInc">' + fmtB(incLive, 2) + '</b>' + (legacyInc ? ' <span style="color:var(--mute);font-size:12px">(เดือนนี้เคยกรอกรายรับไว้ ' + fmtN(legacyInc, 2) + ' ฿ ถ้าไม่กรอกเงินสด/โอน จะใช้ค่าเดิม)</span>' : '') + '</div>' +
+      '<div>ยอดสุทธิ (รายรับ − รายจ่าย − ค่าน้ำแข็ง) = <b id="mNet">' + netHtml(live) + '</b></div></div>' +
+      '<div class="mrow" style="margin-top:14px"><button class="btn primary" data-act="saveManual">' + (ed ? 'บันทึกการแก้ไข' : 'บันทึก') + '</button></div>' +
+      '<div class="mmsg ' + (ui.msgBad ? 'down' : 'up') + '" id="mMsg">' + esc(ui.msgBad ? ui.msg : '') + '</div></div>';
+  }
+
+  // ดูสรุปทั้งปี
+  const yset = {}; yset[thisYear] = 1; yset[ui.year] = 1;
+  Object.keys(all).forEach(k => { yset[Number(k.slice(0, 4))] = 1; });
+  const years = Object.keys(yset).map(Number).sort((a, b) => b - a);
+  h += '<div class="yhead"><b>ดูสรุปของปี</b><select class="ysel" id="mYear">' + years.map(y => '<option value="' + y + '"' + (y === ui.year ? ' selected' : '') + '>' + y + ' (พ.ศ. ' + (y + 543) + ')</option>').join('') + '</select></div>';
+
+  const rows = Object.keys(all).filter(k => k.indexOf(ui.year + '-') === 0).sort().map(k => all[k]);
+  const sum = { cups: 0, income: 0, expense: 0, ice: 0, cash: 0, transfer: 0 };
+  rows.forEach(r => { sum.cups += r.cups || 0; sum.income += r.income || 0; sum.expense += r.expense || 0; sum.ice += r.ice || 0; sum.cash += r.cash || 0; sum.transfer += r.transfer || 0; });
+  const net = sum.income - sum.expense - sum.ice;
+
+  h += '<div class="hero"><div class="hl">ยอดสุทธิทั้งปี ' + ui.year + ' (พ.ศ. ' + (ui.year + 543) + ') จากข้อมูลที่กรอก</div><div class="hv">' + (net < 0 ? '−' : '') + fmtB(Math.abs(net), 2) + '</div>' +
+    '<div class="hs"><span>รายรับ − รายจ่าย − ค่าน้ำแข็ง</span><span>บันทึกไว้ ' + fmtN(rows.length) + ' เดือน</span></div></div>';
+  h += '<div class="stk-mini" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><div><span>รายรับรวม</span><b class="up">' + fmtB(sum.income, 0) + '</b></div><div><span>รายจ่ายรวม</span><b class="down">' + fmtB(sum.expense, 0) + '</b></div><div><span>ค่าน้ำแข็งรวม</span><b>' + fmtB(sum.ice, 0) + '</b></div><div><span>ขายรวม</span><b>' + fmtN(sum.cups) + ' แก้ว</b></div></div>';
+
+  if (!rows.length) {
+    h += '<div class="card"><div class="state"><div class="ic">🧋</div><b>ยังไม่มีข้อมูลของปี ' + ui.year + '</b>กดปุ่ม "บันทึกยอดของเดือน" ด้านบนเพื่อเริ่มได้เลย</div></div>';
+  } else {
+    const byM = []; for (let m = 1; m <= 12; m++) byM.push(all[ui.year + '-' + String(m).padStart(2, '0')] || {});
+    h += cardStart('รายรับ เทียบ รายจ่าย รายเดือน ปี ' + ui.year, 'เดือนที่ยังไม่ได้กรอกจะเป็นศูนย์') + chartBox('c_man') + '</div>';
+    setTimeout(() => mkChart('c_man', { type: 'bar', data: { labels: THMON.slice(), datasets: [
+      { label: 'รายรับ', data: byM.map(r => r.income || 0), backgroundColor: '#12B76A', borderRadius: 4 },
+      { label: 'รายจ่าย', data: byM.map(r => r.expense || 0), backgroundColor: '#F04438', borderRadius: 4 },
+      { label: 'ค่าน้ำแข็ง', data: byM.map(r => r.ice || 0), backgroundColor: '#F79009', borderRadius: 4 }] },
+      options: { plugins: { legend: { display: true } }, scales: { y: { beginAtZero: true, ticks: { callback: v => fmtN(v) } } } } }), 0);
+
+    // การ์ดรายเดือน (ใหม่สุดก่อน)
+    h += '<div class="msec" style="margin-top:6px">🗓️ เดือนที่บันทึกไว้</div>' + rows.slice().reverse().map(r => {
+      const tiers = MAN_PRICES.filter(pr => r['p' + pr]).map(pr => pr + '฿ × ' + fmtN(r['p' + pr])).join(' • ');
+      return '<div class="mcard"><div class="mh"><b>' + esc(THMON[Number(r.date.slice(5, 7)) - 1] + ' ' + r.date.slice(0, 4)) + '</b><span>' + (r.cut ? '<span class="chip">ตัดยอด ' + esc(thDate(r.cut)) + '</span> ' : '') +
+        '<button class="btn sm" data-act="editManual" data-d="' + esc(r.date) + '">แก้ไข</button> <button class="btn sm" data-act="delManual" data-d="' + esc(r.date) + '">ลบ</button></span></div>' +
+        '<div class="mm"><div>ขาย<b>' + fmtN(r.cups || 0) + ' แก้ว</b></div><div>รายรับ<b>' + fmtN(r.income || 0, 2) + ' ฿</b></div>' +
+        (r.cash != null ? '<div>เงินสด<b>' + fmtN(r.cash, 2) + '</b></div><div>เงินโอน<b>' + fmtN(r.transfer || 0, 2) + '</b></div>' : '') +
+        '<div>รายจ่าย<b>' + fmtN(r.expense || 0, 2) + '</b></div><div>ค่าน้ำแข็ง<b>' + fmtN(r.ice || 0, 2) + '</b></div><div>สุทธิ<b>' + netHtml(netOf(r)) + '</b></div></div>' +
+        (tiers ? '<div class="cap" style="margin:0">แก้วแยกราคา: ' + tiers + '</div>' : '') + (r.note ? '<div class="cap" style="margin:2px 0 0">📝 ' + esc(r.note) + '</div>' : '') + '</div>';
+    }).join('');
+
+    h += '<details class="card" style="padding:10px 16px"><summary style="cursor:pointer;font-weight:600">📊 ดูแบบตาราง / ดาวน์โหลด CSV</summary><div style="margin-top:10px">' + tableCard('manual', 'รายการที่บันทึก ปี ' + ui.year, '', [
+      { l: 'เดือน', v: r => r.date, f: r => esc(THMON[Number(r.date.slice(5, 7)) - 1] + ' ' + r.date.slice(0, 4)) },
+      { l: 'ตัดยอดบิล', v: r => r.cut || '', f: r => r.cut ? esc(thDate(r.cut)) : '—' },
+      { l: 'แก้ว', n: 1, v: r => r.cups || 0, f: r => fmtN(r.cups || 0) },
+      { l: 'เงินสด (฿)', n: 1, v: r => r.cash || 0, f: r => r.cash == null ? '—' : fmtN(r.cash, 2) },
+      { l: 'เงินโอน (฿)', n: 1, v: r => r.transfer || 0, f: r => r.transfer == null ? '—' : fmtN(r.transfer, 2) },
+      { l: '12 บาท (แก้ว)', n: 1, v: r => r.p12 || 0, f: r => r.p12 == null ? '—' : fmtN(r.p12) },
+      { l: '20 บาท (แก้ว)', n: 1, v: r => r.p20 || 0, f: r => r.p20 == null ? '—' : fmtN(r.p20) },
+      { l: '25 บาท (แก้ว)', n: 1, v: r => r.p25 || 0, f: r => r.p25 == null ? '—' : fmtN(r.p25) },
+      { l: '29 บาท (แก้ว)', n: 1, v: r => r.p29 || 0, f: r => r.p29 == null ? '—' : fmtN(r.p29) },
+      { l: '35 บาท (แก้ว)', n: 1, v: r => r.p35 || 0, f: r => r.p35 == null ? '—' : fmtN(r.p35) },
+      { l: 'รายรับ (฿)', n: 1, v: r => r.income || 0, f: r => fmtN(r.income || 0, 2) },
+      { l: 'รายจ่าย (฿)', n: 1, v: r => r.expense || 0, f: r => fmtN(r.expense || 0, 2) },
+      { l: 'ค่าน้ำแข็ง (฿)', n: 1, v: r => r.ice || 0, f: r => fmtN(r.ice || 0, 2) },
+      { l: 'ยอดสุทธิ (฿)', n: 1, v: r => Math.round(netOf(r) * 100) / 100, f: r => netHtml(netOf(r)) },
+      { l: 'หมายเหตุ', v: r => r.note || '', f: r => esc(r.note || '') }
+    ], rows) + '</div></details>';
+  }
+
+  h += '<div class="card"><div class="mrow"><button class="btn sm" data-act="exportManual">💾 บันทึกไฟล์สำรอง</button><button class="btn sm" data-act="importManual">📂 นำเข้าจากไฟล์สำรอง</button>' +
+    '<input type="file" id="mFile" accept=".json,application/json" style="display:none"></div>' +
+    '<p class="cap">ข้อมูลหน้านี้เก็บอยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น (ไม่ได้ส่งขึ้นอินเทอร์เน็ต) ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย จึงควรกดบันทึกไฟล์สำรองไว้เป็นระยะ และใช้ "นำเข้า" เพื่อกู้คืนหรือย้ายไปเครื่องอื่น</p></div></div>';
+  return h;
+}
+
+const MAN_PRICES = [12, 20, 25, 29, 35];
+function manTierUpdate() {   // เช็คจำนวนแก้วแยกราคา เทียบกับยอดขายทั้งหมด (แจ้งให้ดูเฉยๆ ไม่บล็อกการบันทึก)
+  const el = $('#mTier');
+  if (!el) return;
+  const n = id => Number($('#' + id).value) || 0;
+  const tiers = MAN_PRICES.reduce((a, pr) => a + n('mP' + pr), 0), total = n('mCups');
+  let t = 'แก้วแยกราคารวม = <b>' + fmtN(tiers) + '</b> แก้ว';
+  if (total || tiers) {
+    const d = total - tiers;
+    t += d === 0 ? ' <span class="up">(ตรงกับยอดขายทั้งหมด)</span>' : d > 0 ? ' <span style="color:var(--mute)">(ยอดขายทั้งหมดมากกว่า ' + fmtN(d) + ' แก้ว อาจเป็นแก้วราคาอื่นหรือยังไม่ได้กรอก)</span>' : ' <span class="down">(แยกราคารวมมากกว่ายอดขายทั้งหมด ' + fmtN(-d) + ' แก้ว ตรวจอีกครั้ง)</span>';
+  }
+  el.innerHTML = t;
+}
+function manualMsg(text, bad) { state.mUI.msg = text; state.mUI.msgBad = !!bad; }
+
+async function saveManual() {
+  const ui = state.mUI;
+  const val = id => $('#' + id).value.trim();
+  const key = val('mFy') + '-' + val('mFm');
+  if (!/^\d{4}-\d{2}$/.test(key)) { manualMsg('กรุณาเลือกปีและเดือน', true); render(); return; }
+  const num = (id, label, whole) => {
+    const t = val(id);
+    if (t === '') return 0;
+    const n = Number(t);
+    if (!isFinite(n) || n < 0 || (whole && !Number.isInteger(n))) throw new Error(label + ' ต้องเป็นตัวเลข 0 ขึ้นไป' + (whole ? ' และเป็นจำนวนเต็ม' : ''));
+    return Math.round(n * 100) / 100;
+  };
+  let rec;
+  try {
+    const cut = val('mCut');
+    if (cut && (!/^\d{4}-\d{2}-\d{2}$/.test(cut))) throw new Error('วันที่ตัดยอดบิลไม่ถูกต้อง');
+    rec = { date: key, cut: cut, cups: num('mCups', 'ขายได้ทั้งหมด (จำนวนแก้ว)', true), cash: num('mCash', 'เงินสด'), transfer: num('mTransfer', 'เงินโอน'), expense: num('mExpense', 'รายจ่าย'), ice: num('mIce', 'ค่าน้ำแข็ง'), note: val('mNote').slice(0, 200), updatedAt: Date.now() };
+    MAN_PRICES.forEach(pr => { rec['p' + pr] = num('mP' + pr, 'จำนวนแก้วราคา ' + pr + ' บาท', true); });
+  } catch (e) { manualMsg(e.message, true); readDraft(); render(); return; }
+  const oldRec = ui.editDate ? state.manual[ui.editDate] : null;
+  rec.income = (!rec.cash && !rec.transfer && oldRec && oldRec.cash == null && oldRec.transfer == null && oldRec.income) ? oldRec.income : Math.round((rec.cash + rec.transfer) * 100) / 100;
+  if (!rec.cups && !rec.income && !rec.expense && !rec.ice && !MAN_PRICES.some(pr => rec['p' + pr])) { manualMsg('กรุณากรอกตัวเลขอย่างน้อย 1 ช่อง', true); readDraft(); render(); return; }
+  if (state.manual[key] && ui.editDate !== key && !confirm('เดือน ' + monthLabel(key) + ' มีข้อมูลอยู่แล้ว ต้องการบันทึกทับหรือไม่?')) return;
+  try {
+    await manualPut(rec);
+    if (ui.editDate && ui.editDate !== key) { await manualDelete(ui.editDate); delete state.manual[ui.editDate]; }
+  } catch (e) { manualMsg('บันทึกไม่สำเร็จ: ' + ((e && e.message) || 'เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูล (ลองปิดโหมดไม่ระบุตัวตน)'), true); readDraft(); render(); return; }
+  state.manual[key] = rec;
+  ui.editDate = ''; ui.draft = null; ui.open = false; ui.nextMonth = nextMonthKey(key); ui.year = Number(key.slice(0, 4));
+  manualMsg('บันทึกเดือน ' + monthLabel(key) + ' เรียบร้อย (รายรับ ' + fmtN(rec.income, 2) + ' ฿)', false);
+  render();
+}
+
+function readDraft() {   // จำสิ่งที่กำลังพิมพ์ไว้ กันหายเมื่อหน้าถูกวาดใหม่
+  if (!$('#mFy')) return;
+  state.mUI.draft = { year: $('#mFy').value, month: $('#mFm').value, cut: $('#mCut').value, cups: $('#mCups').value, cash: $('#mCash').value, transfer: $('#mTransfer').value, p12: $('#mP12').value, p20: $('#mP20').value, p25: $('#mP25').value, p29: $('#mP29').value, p35: $('#mP35').value, expense: $('#mExpense').value, ice: $('#mIce').value, note: $('#mNote').value };
+}
+
+function exportManual() {
+  const entries = Object.keys(state.manual).sort().map(k => state.manual[k]);
+  if (!entries.length) { alert('ยังไม่มีข้อมูลที่กรอกให้บันทึก'); return; }
+  const blob = new Blob([JSON.stringify({ app: 'hopchafe-manual', version: 2, savedAt: Date.now(), entries: entries })], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'hopchafe_manual_' + todayYmd() + '.json';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function importManual(file) {
+  let d;
+  try { d = JSON.parse(await file.text()); } catch (e) { alert('ไฟล์นี้ไม่ใช่ไฟล์สำรองข้อมูลที่กรอก'); return; }
+  if (!d || d.app !== 'hopchafe-manual' || (d.version !== 1 && d.version !== 2) || !Array.isArray(d.entries)) { alert('ไฟล์นี้ไม่ใช่ไฟล์สำรองข้อมูลที่กรอก (ต้องเป็นไฟล์ที่บันทึกจากหน้านี้)'); return; }
+  const good = [];
+  let skipped = 0;
+  d.entries.forEach(r => {
+    const ok = r && typeof r.date === 'string' && (/^\d{4}-\d{2}$/.test(r.date) || /^\d{4}-\d{2}-\d{2}$/.test(r.date)) && ['cups', 'income', 'expense', 'ice', 'cash', 'transfer', 'p12', 'p20', 'p25', 'p29', 'p35'].every(k => r[k] == null || (isFinite(Number(r[k])) && Number(r[k]) >= 0));
+    if (!ok) { skipped++; return; }
+    const g = { date: r.date, cups: Math.round(Number(r.cups) || 0), income: Number(r.income) || 0, expense: Number(r.expense) || 0, ice: Number(r.ice) || 0, note: String(r.note || '').slice(0, 200), updatedAt: Number(r.updatedAt) || Date.now() };
+    if (r.cash != null) g.cash = Number(r.cash); if (r.transfer != null) g.transfer = Number(r.transfer);
+    if (typeof r.cut === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.cut)) g.cut = r.cut;
+    MAN_PRICES.forEach(pr => { if (r['p' + pr] != null) g['p' + pr] = Math.round(Number(r['p' + pr])); });
+    good.push(g);
+  });
+  if (!good.length) { alert('ไม่พบข้อมูลที่ใช้ได้ในไฟล์นี้'); return; }
+  const f = foldToMonths(good, {});   // ไฟล์รุ่นเก่าที่เป็นรายวัน จะถูกรวมเป็นรายเดือน
+  const months = Object.keys(f.all);
+  const dup = months.filter(m => state.manual[m]).length;
+  if (!confirm('นำเข้า ' + months.length + ' เดือน' + (dup ? ' (ทับข้อมูลเดิมของเดือนที่ซ้ำ ' + dup + ' เดือน)' : '') + (skipped ? ' และข้ามรายการเสีย ' + skipped + ' รายการ' : '') + ' ใช่หรือไม่?')) return;
+  try { await manualWrite(st => months.forEach(m => st.put(f.all[m]))); }
+  catch (e) { alert('นำเข้าไม่สำเร็จ: ' + ((e && e.message) || 'เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูล')); return; }
+  months.forEach(m => { state.manual[m] = f.all[m]; });
+  manualMsg('นำเข้า ' + months.length + ' เดือนเรียบร้อย', false);
+  render();
+}
+
+/* =====================================================================
+   หน้าสต็อก: บันทึกเป็นรอบ ๆ (ซื้อเข้า + ราคา / นับของเหลือ) ดูย้อนหลัง
+   เก็บในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่เขียน/ไม่อ่านสต็อกของ POS ใน Firebase
+   ===================================================================== */
+// รายการสต็อก ชื่อ หน่วย และจุดเตือน คัดมาจากหน้าสต็อกของ POS (key ตรงกับ POS เผื่อเชื่อมต่อในอนาคต)
+const STOCK_CATALOG = [
+  { key: 'pearl', label: 'ไข่มุก', unit: 'ถุง', group: 'รายการวิกฤต', warn: 3 }, { key: 'buk', label: 'บุก', unit: 'ถุง', group: 'รายการวิกฤต', warn: 1 },
+  { key: 'milk_con', label: 'นมข้น', unit: 'ลัง', group: 'รายการวิกฤต', warn: 1 }, { key: 'milk_box', label: 'นมจืด', unit: 'ลัง', group: 'รายการวิกฤต', warn: 1 },
+  { key: 'cream', label: 'ครีมเทียม', unit: 'ถุง', group: 'รายการวิกฤต', warn: 3 }, { key: 'cream_b', label: 'ครีมเทียมปั่น', unit: 'ถุง', group: 'รายการวิกฤต', warn: 3 },
+  { key: 'straw_s', label: 'หลอดเล็ก', unit: 'ม้วน', group: 'รายการวิกฤต', warn: 2 }, { key: 'straw_l', label: 'หลอดใหญ่', unit: 'ม้วน', group: 'รายการวิกฤต', warn: 2 },
+  { key: 'soda', label: 'โซดา', unit: 'ขวด', group: 'รายการวิกฤต', warn: 10 }, { key: 'sugar', label: 'น้ำตาล', unit: 'ถุง', group: 'รายการวิกฤต', warn: 3 },
+  { key: 'tea_red', label: 'ชาแดง', unit: 'ถุง', group: 'ชาและผง' }, { key: 'tea_green', label: 'ชาเขียว', unit: 'ถุง', group: 'ชาและผง' },
+  { key: 'tea_tw', label: 'ชาไต้หวัน', unit: 'ถุง', group: 'ชาและผง' }, { key: 'tea_jas', label: 'ชามะลิ', unit: 'ถุง', group: 'ชาและผง' },
+  { key: 'tea_berry', label: 'ชาเบอร์รี่', unit: 'ถุง', group: 'ชาและผง' }, { key: 'taro', label: 'ผงเผือก', unit: 'ถุง', group: 'ชาและผง' },
+  { key: 'cantaloupe', label: 'แคนตาลูป', unit: 'ถุง', group: 'ชาและผง' }, { key: 'cocoa', label: 'โกโก้', unit: 'ถุง', group: 'ชาและผง' },
+  { key: 'ovaltine', label: 'โอวัลติน', unit: 'ถุง', group: 'ชาและผง' }, { key: 'peach', label: 'พีช', unit: 'ถุง', group: 'ชาและผง' },
+  { key: 'lemon', label: 'มะนาว', unit: 'ถุง', group: 'ชาและผง' }, { key: 'coffee3in1', label: 'กาแฟ 3 in 1', unit: 'ซอง', group: 'ชาและผง' },
+  { key: 'nescafe', label: 'เนสที', unit: 'ถุง', group: 'ชาและผง' }, { key: 'black_cf', label: 'กาแฟดำ', unit: 'ถุง', group: 'ชาและผง' },
+  { key: 'coconut', label: 'มะพร้าว', unit: 'ถุง', group: 'ชาและผง' },
+  { key: 'sy_brown', label: 'บราวน์ซูก้า', unit: 'ขวด', group: 'น้ำหวาน/โซดา' }, { key: 'sy_honey', label: 'น้ำผึ้ง', unit: 'ขวด', group: 'น้ำหวาน/โซดา' },
+  { key: 'sy_red', label: 'น้ำแดง', unit: 'ขวด', group: 'น้ำหวาน/โซดา' }, { key: 'sy_green', label: 'น้ำเขียว', unit: 'ขวด', group: 'น้ำหวาน/โซดา' },
+  { key: 'sy_passion', label: 'เสาวรส', unit: 'ขวด', group: 'น้ำหวาน/โซดา' }, { key: 'sy_grape', label: 'องุ่น', unit: 'ขวด', group: 'น้ำหวาน/โซดา' },
+  { key: 'sy_apple', label: 'แอปเปิ้ลเขียว', unit: 'ขวด', group: 'น้ำหวาน/โซดา' }, { key: 'sy_kiwi', label: 'กีวี่', unit: 'ขวด', group: 'น้ำหวาน/โซดา' },
+  { key: 'sy_lychee', label: 'ลิ้นจี่', unit: 'ขวด', group: 'น้ำหวาน/โซดา' }, { key: 'sy_straw', label: 'สตรอเบอรี่', unit: 'ขวด', group: 'น้ำหวาน/โซดา' },
+  { key: 'sy_cant', label: 'แคนตาลูป (น้ำ)', unit: 'ขวด', group: 'น้ำหวาน/โซดา' }, { key: 'sy_mango', label: 'มะม่วง', unit: 'ขวด', group: 'น้ำหวาน/โซดา' },
+  { key: 'sy_blue', label: 'บลูฮาวาย', unit: 'ขวด', group: 'น้ำหวาน/โซดา' }, { key: 'sy_sugar', label: 'น้ำเชื่อม', unit: 'ขวด', group: 'น้ำหวาน/โซดา' },
+  { key: 'bag816', label: 'ถุง 8x16', unit: 'ถุง', group: 'บรรจุภัณฑ์' }, { key: 'bag614', label: 'ถุง 6x14', unit: 'ถุง', group: 'บรรจุภัณฑ์' },
+  { key: 'bag_hand', label: 'ถุงหูหิ้วเดี่ยว', unit: 'ถุง', group: 'บรรจุภัณฑ์' }, { key: 'seal', label: 'ม้วนซีล', unit: 'ม้วน', group: 'บรรจุภัณฑ์' },
+  { key: 'lid', label: 'ฝาโดมฮาฟ', unit: 'ถุง', group: 'บรรจุภัณฑ์' }
+];
+const STOCK_TYPE = { buy: '🛒 ซื้อเข้า', count: '📋 นับของเหลือ' };
+const round2 = n => Math.round(n * 100) / 100, round4 = n => Math.round(n * 10000) / 10000;
+const fmtQ = n => fmtN(n, Number.isInteger(n) ? 0 : 2);
+const thDate = d => labelDay(d) + ' ' + d.slice(0, 4);
+
+const stockItems = () => STOCK_CATALOG.concat(state.stock.items);
+const stockItem = key => stockItems().find(i => i.key === key) || null;
+
+async function stockLoadAll() {
+  const db = await openCacheDb();
+  return await new Promise((resolve, reject) => {
+    const r = db.transaction('stock').objectStore('stock').getAll();
+    r.onsuccess = () => resolve(r.result || []);
+    r.onerror = () => reject(r.error);
+  });
+}
+async function stockWrite(fn) {
+  const db = await openCacheDb();
+  return await new Promise((resolve, reject) => {
+    const tx = db.transaction('stock', 'readwrite');
+    fn(tx.objectStore('stock'));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('บันทึกไม่สำเร็จ'));
+  });
+}
+async function loadStock() {
+  try {
+    const rows = await stockLoadAll();
+    state.stock.rounds = rows.filter(r => r.id !== '__items');
+    const it = rows.find(r => r.id === '__items');
+    state.stock.items = it && Array.isArray(it.items) ? it.items : [];
+  } catch (e) { /* เปิดที่เก็บไม่ได้ ก็ใช้หน้านี้ไม่ได้ แต่หน้าอื่นยังทำงานปกติ */ }
+}
+
+// สรุปต่อรายการ: คงเหลือโดยประมาณ + ราคา
+// คงเหลือ = จำนวนที่นับล่าสุด + ที่ซื้อเข้าหลังวันนับ (ซื้อวันเดียวกับวันนับถือว่านับรวมแล้ว); ถ้ายังไม่เคยนับ = ยอดซื้อเข้าทั้งหมด
+function stockSummary() {
+  const out = {};
+  const get = (key, l) => out[key] || (out[key] = { item: stockItem(key) || { key: key, label: l.label || key, unit: l.unit || '', group: 'อื่นๆ' }, buys: [], counts: [] });
+  allStockRounds().forEach(r => r.lines.forEach(l => {
+    const o = get(l.key, l);
+    (r.type === 'count' ? o.counts : o.buys).push({ id: r.id, date: r.date, qty: l.qty, unitPrice: l.unitPrice, total: l.total, note: r.note || '' });
+  }));
+  Object.keys(out).forEach(k => {
+    const o = out[k];
+    const byDate = (a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.id < b.id ? -1 : 1);
+    o.buys.sort(byDate); o.counts.sort(byDate);
+    o.lastCount = o.counts.length ? o.counts[o.counts.length - 1] : null;
+    o.lastBuy = o.buys.length ? o.buys[o.buys.length - 1] : null;
+    const since = o.lastCount ? o.buys.filter(b => b.date > o.lastCount.date) : o.buys;
+    o.remaining = (o.lastCount || o.buys.length) ? (o.lastCount ? o.lastCount.qty : 0) + since.reduce((a, b) => a + b.qty, 0) : null;
+    const priced = o.buys.filter(b => b.unitPrice > 0);
+    o.lastPrice = priced.length ? priced[priced.length - 1].unitPrice : null;
+    const q = priced.reduce((a, b) => a + b.qty, 0), t = priced.reduce((a, b) => a + (b.total || 0), 0);
+    o.avgPrice = q > 0 ? t / q : null;
+    o.minPrice = priced.length ? Math.min.apply(null, priced.map(b => b.unitPrice)) : null;
+    o.maxPrice = priced.length ? Math.max.apply(null, priced.map(b => b.unitPrice)) : null;
+    o.low = o.remaining != null && o.item.warn != null && o.remaining <= o.item.warn;
+    o.value = o.remaining != null && o.lastPrice != null ? o.remaining * o.lastPrice : null;
+  });
+  return out;
+}
+
+function stSyncSet(st, err) {   // สถานะการซิงค์ออนไลน์ (แสดงเป็นป้ายเล็กบนหน้าสต็อก)
+  stSync.s = st;
+  stSync.msg = err ? (err.code === 'PERMISSION_DENIED' ? 'Firebase ไม่อนุญาตให้บันทึกที่โหนด analytics_stock (ต้องตั้งกฎให้เขียนโหนดนี้ได้)' : String(err.message || err)) : '';
+  const el = $('#stChip');
+  if (el) el.outerHTML = stChipHtml();
+}
+function stChipHtml() {
+  const pend = state.stock.rounds.filter(r => !r.synced).length;
+  let c = 'chip', t = '📴 เก็บในเครื่องนี้ (ยังไม่ได้ซิงค์)';
+  if (stSync.s === 'connecting') t = '⏳ กำลังเชื่อมต่อ…';
+  else if (stSync.s === 'err') { c = 'chip err'; t = '⚠️ ซิงค์ไม่ได้ — ' + stSync.msg; }
+  else if (stSync.s === 'ok') { if (pend) { c = 'chip wait'; t = '⏳ รอซิงค์ ' + pend + ' รอบ'; } else { c = 'chip ok'; t = '☁️ ซิงค์ออนไลน์แล้ว'; } }
+  return '<span class="' + c + '" id="stChip">' + esc(t) + '</span>';
+}
+
+function stockFormHtml() {
+  const ui = state.stUI;
+  const ed = ui.editId ? allStockRounds().find(r => r.id === ui.editId) : null;
+  const type = ed ? ed.type : ui.type;
+  const sum = stockSummary();
+  const dr = ui.draft || (ed
+    ? { type: ed.type, date: ed.date, note: ed.note || '', counts: ed.type === 'count' ? ed.lines.reduce((m, l) => { m[l.key] = String(l.qty); return m; }, {}) : {},
+        lines: ed.type === 'buy' ? ed.lines.map(l => ({ key: l.key, qty: String(l.qty), unit: l.unitPrice != null ? String(l.unitPrice) : '', total: l.total != null ? String(l.total) : '' })) : [{ key: '', qty: '', unit: '', total: '' }] }
+    : { type: type, date: todayYmd(), note: '', counts: {}, lines: [{ key: '', qty: '', unit: '', total: '' }] });
+  const title = (ed ? 'แก้ไข' : '') + (type === 'buy' ? '🛒 ซื้อของเข้า' : '📋 นับของเหลือ');
+  let h = '<div class="card stk-form"><div class="stk-top"><h2>' + title + '</h2><button class="btn sm" data-act="stCancel">✕ ปิด</button></div>' +
+    '<div class="mform"><label>' + (type === 'buy' ? 'วันที่ซื้อ' : 'วันที่นับ') + '<input type="date" id="stDate" value="' + esc(dr.date) + '"></label>' +
+    '<label class="wide">หมายเหตุ (ไม่ใส่ก็ได้' + (type === 'buy' ? ' เช่น ร้านที่ซื้อ' : '') + ')<input type="text" id="stNote" maxlength="200" value="' + esc(dr.note) + '"></label></div>';
+  if (type === 'count') {
+    h += '<p class="cap" style="margin:0 0 4px">กรอกเฉพาะรายการที่นับ ช่องที่เว้นว่างคือไม่ได้นับ (ตัวเลขจางๆ คือจำนวนที่ระบบประมาณไว้)</p>';
+    let g = '';
+    stockItems().forEach(i => {
+      if (i.group !== g) { g = i.group; h += '<div class="cgrp">' + esc(g) + '</div>'; }
+      const o = sum[i.key], est = o && o.remaining != null ? fmtQ(o.remaining) : '';
+      h += '<div class="crow"><div class="cn">' + esc(i.label) + '</div><input class="cnt-in" data-key="' + esc(i.key) + '" type="number" min="0" step="any" inputmode="decimal" placeholder="' + esc(est) + '" value="' + esc(dr.counts[i.key] != null ? dr.counts[i.key] : '') + '"><div class="cu">' + esc(i.unit) + '</div></div>';
+    });
+  } else {
+    const groups = {};
+    stockItems().forEach(i => { (groups[i.group] = groups[i.group] || []).push(i); });
+    const optHtml = sel => '<option value="">— เลือกรายการ —</option>' + Object.keys(groups).map(g => '<optgroup label="' + esc(g) + '">' + groups[g].map(i => '<option value="' + esc(i.key) + '"' + (i.key === sel ? ' selected' : '') + '>' + esc(i.label) + ' (' + esc(i.unit) + ')</option>').join('') + '</optgroup>').join('');
+    h += '<p class="cap" style="margin:0 0 8px">ใส่ราคาต่อหน่วยหรือราคารวมอย่างใดอย่างหนึ่งก็ได้ อีกช่องคำนวณให้เอง</p>' +
+      dr.lines.map((l, i) => {
+        const o = l.key ? sum[l.key] : null, hint = o && o.lastPrice != null ? 'ครั้งก่อน ' + fmtN(o.lastPrice, 2) : 'ราคา/หน่วย ฿';
+        return '<div class="srow"><select class="s-item">' + optHtml(l.key) + '</select>' +
+          '<input class="s-qty" type="number" min="0" step="any" inputmode="decimal" placeholder="จำนวน" value="' + esc(l.qty) + '">' +
+          '<input class="s-unit" type="number" min="0" step="any" inputmode="decimal" placeholder="' + esc(hint) + '" value="' + esc(l.unit) + '">' +
+          '<input class="s-total" type="number" min="0" step="any" inputmode="decimal" placeholder="รวม ฿" value="' + esc(l.total) + '">' +
+          '<button class="x" data-act="stDelRow" data-i="' + i + '" title="ลบแถวนี้">✕</button></div>';
+      }).join('') +
+      '<div class="mrow" style="margin:6px 0 10px"><button class="btn sm" data-act="stAddRow">➕ เพิ่มแถว</button><button class="btn sm" data-act="stAddItem">🆕 เพิ่มรายการใหม่</button></div>' +
+      '<div class="mnet">รวมรอบนี้ = <b id="stSum">0 ฿</b></div>';
+  }
+  h += '<div class="mrow" style="margin-top:12px"><button class="btn primary" data-act="stSave">' + (ed ? 'บันทึกการแก้ไข' : 'บันทึก') + '</button></div>' +
+    '<div class="mmsg ' + (ui.msgBad ? 'down' : 'up') + '" id="stMsg">' + esc(ui.msgBad ? ui.msg : '') + '</div></div>';
+  return h;
+}
+
+function viewStock() {
+  const ui = state.stUI, sum = stockSummary(), rounds = allStockRounds();
+  const keys = Object.keys(sum);
+  const mo = todayYmd().slice(0, 7);
+  const spent = rounds.filter(r => r.type === 'buy' && r.date.indexOf(mo) === 0).reduce((a, r) => a + r.lines.reduce((x, l) => x + (l.total || 0), 0), 0);
+  const lastCount = rounds.filter(r => r.type === 'count').reduce((a, r) => r.date > a ? r.date : a, '');
+  const lows = keys.map(k => sum[k]).filter(o => o.low);
+
+  let h = '<div class="stk"><div class="stk-top"><h2>📦 สต็อกร้าน</h2>' + stChipHtml() + '</div>';
+  if (ui.msg && !ui.msgBad) h += '<div class="stk-low" style="background:#E6F8EF;border-color:#BFEBD3;color:#067647">✅ ' + esc(ui.msg) + '</div>';
+  h += '<div class="stk-acts"><button class="stk-big buy" data-act="stOpen" data-t2="buy">🛒 ซื้อของเข้า<small>บันทึกของที่ซื้อ + ราคา</small></button>' +
+       '<button class="stk-big cnt" data-act="stOpen" data-t2="count">📋 นับของเหลือ<small>นับของที่เหลือในร้าน</small></button></div>';
+  if (ui.open) h += stockFormHtml();
+  h += '<div class="stk-mini"><div><span>ซื้อเข้าเดือนนี้</span><b>' + fmtB(spent, 0) + '</b></div><div><span>นับล่าสุด</span><b style="font-size:15px">' + (lastCount ? esc(thDate(lastCount)) : '—') + '</b></div><div><span>ใกล้หมด</span><b class="' + (lows.length ? 'down' : 'up') + '">' + lows.length + ' รายการ</b></div></div>';
+  if (lows.length) h += '<div class="stk-low">⚠️ <b>ใกล้หมด:</b> ' + lows.map(o => '<a class="lk" data-stitem="' + esc(o.item.key) + '">' + esc(o.item.label) + ' (' + fmtQ(o.remaining) + ' ' + esc(o.item.unit) + ')</a>').join(' • ') + '</div>';
+
+  if (!keys.length) {
+    h += '<div class="card"><div class="state"><div class="ic">🧋</div><b>ยังไม่มีข้อมูลสต็อก</b>กดปุ่ม "ซื้อของเข้า" หรือ "นับของเหลือ" ด้านบนเพื่อเริ่มได้เลย</div></div>';
+  } else {
+    const grps = []; keys.forEach(k => { if (grps.indexOf(sum[k].item.group) < 0) grps.push(sum[k].item.group); });
+    const sel = ui.grp || '';
+    h += '<div class="stk-tools"><input type="search" id="stQ" placeholder="🔍 ค้นหาของ">' +
+      '<button class="gchip' + (!sel ? ' on' : '') + '" data-act="stGrp" data-g="">ทั้งหมด</button>' + (lows.length ? '<button class="gchip' + (sel === '__low' ? ' on' : '') + '" data-act="stGrp" data-g="__low">ใกล้หมด</button>' : '') +
+      grps.map(g => '<button class="gchip' + (sel === g ? ' on' : '') + '" data-act="stGrp" data-g="' + esc(g) + '">' + esc(g) + '</button>').join('') + '</div>';
+    const order = {}; stockItems().forEach((i, n) => { order[i.key] = n; });
+    const list = keys.map(k => sum[k]).filter(o => !sel || (sel === '__low' ? o.low : o.item.group === sel)).sort((a, b) => (b.low - a.low) || ((order[a.item.key] != null ? order[a.item.key] : 999) - (order[b.item.key] != null ? order[b.item.key] : 999)));
+    h += '<div class="tiles">' + list.map(o => '<div class="tile' + (o.low ? ' low' : '') + '" data-stitem="' + esc(o.item.key) + '" data-name="' + esc(o.item.label.toLowerCase()) + '"><div class="tn">' + esc(o.item.label) + '</div>' +
+      '<div class="tq">' + (o.remaining == null ? '—' : fmtQ(o.remaining)) + '<small> ' + esc(o.item.unit) + '</small></div>' +
+      (o.low ? '<span class="bdg warn" style="margin-top:2px">ใกล้หมด</span>' : '') +
+      '<div class="tp">' + (o.lastPrice != null ? 'ล่าสุด ' + fmtN(o.lastPrice, 2) + ' ฿/' + esc(o.item.unit) : 'ยังไม่มีราคา') + '</div>' +
+      '<div class="tp">' + (o.lastCount ? 'นับ ' + esc(thDate(o.lastCount.date)) : 'ยังไม่เคยนับ') + '</div></div>').join('') + '</div>';
+    h += '<details class="card" style="padding:10px 16px"><summary style="cursor:pointer;font-weight:600">📊 ดูแบบตารางละเอียด</summary><div style="margin-top:10px">' + tableCard('stock_items', 'ของเหลือและราคา', 'คงเหลือ = จำนวนที่นับล่าสุด + ที่ซื้อเข้าหลังวันนับ ระบบไม่รู้ว่าใช้ไปเท่าไหร่ จึงควรนับของเป็นระยะ', [
+      { l: 'รายการ', v: r => r.item.label, f: r => '<a class="lk" data-stitem="' + esc(r.item.key) + '">' + esc(r.item.label) + '</a>' },
+      { l: 'คงเหลือ (ประมาณ)', n: 1, v: r => r.remaining == null ? -1 : r.remaining, f: r => r.remaining == null ? '—' : fmtQ(r.remaining) + ' ' + esc(r.item.unit) + (r.low ? ' <span class="bdg warn">ใกล้หมด</span>' : '') },
+      { l: 'นับล่าสุด', v: r => r.lastCount ? r.lastCount.date : '', f: r => r.lastCount ? thDate(r.lastCount.date) + ' (' + fmtQ(r.lastCount.qty) + ')' : '<span style="color:var(--mute)">ยังไม่เคยนับ</span>' },
+      { l: 'ซื้อเข้าล่าสุด', v: r => r.lastBuy ? r.lastBuy.date : '', f: r => r.lastBuy ? thDate(r.lastBuy.date) + ' (' + fmtQ(r.lastBuy.qty) + ')' : '—' },
+      { l: 'ราคาล่าสุด/หน่วย (฿)', n: 1, v: r => r.lastPrice == null ? -1 : r.lastPrice, f: r => r.lastPrice == null ? '—' : fmtN(r.lastPrice, 2) },
+      { l: 'ราคาเฉลี่ย/หน่วย (฿)', n: 1, v: r => r.avgPrice == null ? -1 : r.avgPrice, f: r => r.avgPrice == null ? '—' : fmtN(r.avgPrice, 2) },
+      { l: 'ต่ำสุด–สูงสุด (฿)', v: r => r.minPrice == null ? '' : r.minPrice, f: r => r.minPrice == null ? '—' : (r.minPrice === r.maxPrice ? fmtN(r.minPrice, 2) : fmtN(r.minPrice, 2) + ' – ' + fmtN(r.maxPrice, 2)) },
+      { l: 'มูลค่าคงเหลือ (฿)', n: 1, v: r => r.value == null ? -1 : Math.round(r.value), f: r => r.value == null ? '—' : fmtN(r.value, 0) }
+    ], keys.map(k => sum[k])) + '</div></details>';
+  }
+
+  // ประวัติรอบ
+  const months = {}; rounds.forEach(r => { months[r.date.slice(0, 7)] = 1; });
+  const mlist = Object.keys(months).sort().reverse();
+  const shown = rounds.filter(r => !ui.month || r.date.indexOf(ui.month) === 0).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (a.id < b.id ? 1 : -1));
+  if (rounds.length) {
+    h += '<div class="card"><div class="stk-top" style="margin-bottom:4px"><b>🗓️ ประวัติรอบสต็อก</b><select class="ysel" id="stMonth"><option value="">ทั้งหมด</option>' + mlist.map(m => '<option value="' + m + '"' + (ui.month === m ? ' selected' : '') + '>' + THMON[Number(m.slice(5, 7)) - 1] + ' ' + m.slice(0, 4) + '</option>').join('') + '</select></div>' +
+      shown.map(r => {
+        const tot = r.lines.reduce((a, l) => a + (l.total || 0), 0);
+        return '<div class="hrow" data-stround="' + esc(r.id) + '"><span class="hd">' + esc(thDate(r.date)) + '</span><span class="bdg ' + (r.type === 'buy' ? 'buy' : 'cnt') + '" style="margin-top:0">' + STOCK_TYPE[r.type] + '</span>' +
+          '<span class="hs">' + r.lines.length + ' รายการ' + (r.note ? ' • ' + esc(r.note) : '') + '</span>' + (r.type === 'buy' ? '<b>' + fmtB(tot, 2) + '</b>' : '') +
+          '<span>' + (r.pos ? '<span class="chip" style="margin-right:4px">จาก POS</span>' : '') + '<button class="btn sm" data-act="stEdit" data-id="' + esc(r.id) + '">แก้ไข</button>' + (r.pos ? '' : ' <button class="btn sm" data-act="stDel" data-id="' + esc(r.id) + '">ลบ</button>') + '</span></div>';
+      }).join('') + '</div>';
+  }
+  h += '<div class="card"><div class="mrow"><button class="btn sm" data-act="stExport">💾 บันทึกไฟล์สำรอง</button><button class="btn sm" data-act="stImport">📂 นำเข้าจากไฟล์สำรอง</button>' +
+    '<input type="file" id="stFile" accept=".json,application/json" style="display:none"></div>' +
+    '<p class="cap">การ "นับของเหลือ" อ่านและบันทึกร่วมกับสต็อกของ POS (ข้อมูลชุดเดียวกัน) ส่วนการซื้อเข้า/ราคาซิงค์ขึ้นออนไลน์ในโหนดแยก analytics_stock เปิดจากเครื่องไหนก็เห็นข้อมูลเดียวกัน และยังเก็บสำเนาไว้ในเครื่องนี้ด้วย ถ้าออฟไลน์จะบันทึกในเครื่องก่อนแล้วซิงค์เมื่อออนไลน์ ควรกดบันทึกไฟล์สำรองไว้เป็นระยะ</p></div></div>';
+  setTimeout(stockSumUpdate, 0);
+  return h;
+}
+
+function stockSumUpdate() {   // รวมเงินของรอบที่กำลังกรอก
+  const el = $('#stSum');
+  if (!el) return;
+  let t = 0;
+  $$('.srow').forEach(r => {
+    const tv = r.querySelector('.s-total').value, q = Number(r.querySelector('.s-qty').value) || 0, u = Number(r.querySelector('.s-unit').value) || 0;
+    t += tv !== '' ? Number(tv) || 0 : q * u;
+  });
+  el.textContent = fmtB(t, 2);
+}
+
+function readStockDraft() {
+  if (!$('#stDate')) return;
+  const counts = {};
+  $$('.cnt-in').forEach(i => { if (i.value !== '') counts[i.dataset.key] = i.value; });
+  const ed = state.stUI.editId ? allStockRounds().find(r => r.id === state.stUI.editId) : null;
+  state.stUI.draft = {
+    type: ed ? ed.type : state.stUI.type, date: $('#stDate').value, note: $('#stNote').value, counts: counts,
+    lines: $$('.srow').map(r => ({ key: r.querySelector('.s-item').value, qty: r.querySelector('.s-qty').value, unit: r.querySelector('.s-unit').value, total: r.querySelector('.s-total').value }))
+  };
+}
+function stMsg(t, bad) { state.stUI.msg = t; state.stUI.msgBad = !!bad; }
+
+async function saveStockRound() {
+  readStockDraft();
+  const ui = state.stUI, d = ui.draft;
+  const ed = ui.editId ? allStockRounds().find(r => r.id === ui.editId) : null;
+  const type = ed ? ed.type : ui.type;
+  const fail = m => { stMsg(m, true); render(); };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return fail('กรุณาเลือกวันที่');
+  const lines = [];
+  if (type === 'count') {
+    for (const i of stockItems()) {
+      if (d.counts[i.key] == null) continue;
+      const qty = Number(d.counts[i.key]);
+      if (!isFinite(qty) || qty < 0) return fail('"' + i.label + '": จำนวนต้องเป็นตัวเลข 0 ขึ้นไป');
+      lines.push({ key: i.key, label: i.label, unit: i.unit, qty: round4(qty), unitPrice: null, total: null });
+    }
+  } else {
+    for (let i = 0; i < d.lines.length; i++) {
+      const l = d.lines[i];
+      if (!l.key && l.qty === '' && l.unit === '' && l.total === '') continue;   // แถวว่าง ข้ามไป
+      if (!l.key) return fail('แถวที่ ' + (i + 1) + ': กรุณาเลือกรายการ');
+      const qty = Number(l.qty);
+      if (l.qty === '' || !isFinite(qty) || qty <= 0) return fail('แถวที่ ' + (i + 1) + ': จำนวนต้องเป็นตัวเลขมากกว่า 0');
+      const u = l.unit === '' ? null : Number(l.unit), t = l.total === '' ? null : Number(l.total);
+      if ((u != null && (!isFinite(u) || u < 0)) || (t != null && (!isFinite(t) || t < 0))) return fail('แถวที่ ' + (i + 1) + ': ราคาต้องเป็นตัวเลข 0 ขึ้นไป');
+      let unitPrice = null, total = null;
+      if (t != null) { total = round2(t); unitPrice = round4(t / qty); }
+      else if (u != null) { unitPrice = round4(u); total = round2(u * qty); }
+      const it = stockItem(l.key);
+      lines.push({ key: l.key, label: it ? it.label : l.key, unit: it ? it.unit : '', qty: round4(qty), unitPrice: unitPrice, total: total });
+    }
+  }
+  if (!lines.length && !(ed && ed.pos)) return fail(type === 'count' ? 'กรุณากรอกจำนวนที่นับอย่างน้อย 1 รายการ' : 'กรุณากรอกรายการอย่างน้อย 1 แถว');
+  if (type === 'count') {   // นับของเหลือ: รายการที่มีใน POS บันทึกเข้าสต็อกของ POS เหมือนที่ POS ทำ
+    const posKeys = STOCK_CATALOG.map(i => i.key);
+    const posLines = lines.filter(l => posKeys.indexOf(l.key) >= 0), ownLines = lines.filter(l => posKeys.indexOf(l.key) < 0);
+    const clearKeys = ed && ed.pos ? ed.lines.map(l => l.key).filter(k => !posLines.some(l => l.key === k)) : [];
+    if (posLines.length || clearKeys.length) {
+      if (!posLoaded) return fail('ยังไม่ได้เชื่อมต่อ POS (ต้องออนไลน์) จึงบันทึกเข้าสต็อกของ POS ไม่ได้');
+      let who = '';
+      try { who = localStorage.getItem('hc_stock_name') || ''; } catch (e) {}
+      who = (prompt('ชื่อผู้บันทึก (เหมือนที่ POS ถาม)', who) || '').trim();
+      if (!who) return fail('ต้องใส่ชื่อผู้บันทึก (POS ใช้เก็บว่าใครนับ)');
+      try { localStorage.setItem('hc_stock_name', who); } catch (e) {}
+      const entries = {}; posLines.forEach(l => { entries[l.key] = l.qty; });
+      try { await posSaveCounts(d.date, entries, clearKeys, who); }
+      catch (e) { return fail('บันทึกเข้า POS ไม่สำเร็จ: ' + ((e && e.message) || '')); }
+      if (!ownLines.length) {
+        ui.editId = ''; ui.draft = null; ui.open = false;
+        stMsg('บันทึกการนับของวันที่ ' + thDate(d.date) + ' เข้าสต็อกของ POS แล้ว (' + posLines.length + ' รายการ)', false);
+        render(); return;
+      }
+      lines.length = 0; ownLines.forEach(l => lines.push(l));
+    }
+  }
+  if (ed && ed.pos) { ui.editId = ''; }   // รอบจาก POS ไม่ใช่รอบของแดชบอร์ด: ถ้ามีรายการเพิ่มเอง จะเก็บเป็นรอบใหม่
+  const rec = { id: ui.editId || 'r' + Date.now(), type: type, date: d.date, note: String(d.note || '').trim().slice(0, 200), lines: lines, updatedAt: Date.now(), synced: false };
+  try { await stockWrite(st => st.put(rec)); }
+  catch (e) { return fail('บันทึกไม่สำเร็จ: ' + ((e && e.message) || 'เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูล (ลองปิดโหมดไม่ระบุตัวตน)')); }
+  const at = state.stock.rounds.findIndex(r => r.id === rec.id);
+  if (at >= 0) state.stock.rounds[at] = rec; else state.stock.rounds.push(rec);
+  ui.editId = ''; ui.draft = null; ui.open = false;
+  stMsg('บันทึก' + STOCK_TYPE[type] + ' วันที่ ' + thDate(rec.date) + ' แล้ว (' + lines.length + ' รายการ)', false);
+  render();
+  stockPush(rec);
+}
+
+/* ---------- สต็อกของ POS (โหนด stock): อ่านและบันทึกการนับของแบบเดียวกับที่ POS ทำ ----------
+   รูปแบบของ POS: stock = [ { date, items: { key: ค่า }, savedAt, recordedBy } ] (1 รายการต่อวัน, ค่า '-' = ไม่ได้นับ)
+   เขียนด้วย transaction (อ่านค่าล่าสุดแล้วแก้เฉพาะวันนั้น) เพื่อไม่ทับข้อมูลที่เครื่องอื่นเพิ่งบันทึก */
+let posLoaded = false, posErr = '';
+function posNormalize(val) { return !val ? [] : (Array.isArray(val) ? val : Object.values(val)).filter(r => r && typeof r === 'object' && typeof r.date === 'string'); }
+function posRounds() {
+  return state.posStock.filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.items && typeof r.items === 'object').map(r => {
+    const lines = [];
+    Object.keys(r.items).forEach(k => {
+      const v = r.items[k];
+      if (v === '-' || v === '' || v == null || !isFinite(Number(v)) || Number(v) < 0) return;
+      const it = stockItem(k);
+      if (!it) return;
+      lines.push({ key: k, label: it.label, unit: it.unit, qty: Number(v), unitPrice: null, total: null });
+    });
+    return lines.length ? { id: 'pos_' + r.date, type: 'count', date: r.date, note: r.recordedBy ? 'บันทึกโดย ' + r.recordedBy + ' (POS)' : '(POS)', lines: lines, updatedAt: 0, pos: true, synced: true } : null;
+  }).filter(Boolean);
+}
+const allStockRounds = () => state.stock.rounds.concat(posRounds());
+function posSaveCounts(date, entries, clearKeys, who) {
+  if (!fbDb || !authPromise) return Promise.reject(new Error('ยังไม่ได้เชื่อมต่อออนไลน์'));
+  return authPromise.then(() => fbDb.ref('stock').transaction(cur => {
+    const arr = posNormalize(cur).map(r => r);
+    const at = arr.findIndex(r => r.date === date);
+    const rec = at >= 0 ? Object.assign({}, arr[at]) : { date: date, items: {} };
+    const items = Object.assign({}, rec.items || {});
+    Object.keys(entries).forEach(k => { items[k] = String(entries[k]); });
+    clearKeys.forEach(k => { items[k] = '-'; });
+    rec.items = items; rec.savedAt = new Date().toISOString(); rec.recordedBy = who;
+    if (at >= 0) arr[at] = rec; else arr.push(rec);
+    return arr;
+  }, undefined, false)).then(res => { if (!res.committed) throw new Error('บันทึกเข้า POS ไม่สำเร็จ ลองใหม่อีกครั้ง'); });
+}
+
+/* ---------- ซิงค์ออนไลน์: เขียน/อ่านเฉพาะโหนด analytics_stock เท่านั้น (ไม่แตะ sales, members, stock ฯลฯ ของ POS) ---------- */
+const STK_ROOT = 'analytics_stock';
+let stSync = { s: 'off', msg: '' }, stMergeQ = Promise.resolve();
+function stkRef(sub) {
+  if (!fbDb) return null;
+  if (sub && !/^(rounds|items)\/[A-Za-z0-9_-]{1,40}$/.test(sub)) throw new Error('path ไม่ถูกต้อง');
+  return fbDb.ref(STK_ROOT + (sub ? '/' + sub : ''));
+}
+const STK_ID = /^[A-Za-z0-9_-]{1,40}$/;
+function cleanRound(id, r) {   // ตรวจและทำความสะอาดข้อมูลรอบที่มาจากออนไลน์/ไฟล์
+  if (!r || typeof r !== 'object' || !STK_ID.test(id) || (r.type !== 'buy' && r.type !== 'count') || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) return null;
+  const arr = Array.isArray(r.lines) ? r.lines : (r.lines && typeof r.lines === 'object' ? Object.values(r.lines) : []);
+  const num = x => x == null ? null : (isFinite(Number(x)) && Number(x) >= 0 ? Number(x) : NaN);
+  const lines = [];
+  for (const l of arr) {
+    if (!l || typeof l.key !== 'string' || !isFinite(Number(l.qty)) || Number(l.qty) < 0) return null;
+    const up = num(l.unitPrice), tt = num(l.total);
+    if (Number.isNaN(up) || Number.isNaN(tt)) return null;
+    lines.push({ key: l.key, label: String(l.label || l.key).slice(0, 60), unit: String(l.unit || '').slice(0, 20), qty: Number(l.qty), unitPrice: up, total: tt });
+  }
+  if (!lines.length) return null;
+  return { id: id, type: r.type, date: r.date, note: String(r.note || '').slice(0, 200), lines: lines, updatedAt: Number(r.updatedAt) || 0 };
+}
+const stkPayload = o => JSON.parse(JSON.stringify(o));
+async function stockMarkSynced(id, ts) {
+  const r = state.stock.rounds.find(x => x.id === id);
+  if (r && !r.synced && r.updatedAt === ts) { r.synced = true; try { await stockWrite(st => st.put(r)); } catch (e) {} }
+  const el = $('#stChip'); if (el) el.outerHTML = stChipHtml();
+}
+function stockPush(rec) {
+  if (!fbDb || !authPromise) return Promise.resolve();
+  const ts = rec.updatedAt;
+  const body = stkPayload({ type: rec.type, date: rec.date, note: rec.note, lines: rec.lines, updatedAt: rec.updatedAt });
+  return authPromise.then(() => stkRef('rounds/' + rec.id).set(body)).then(() => { if (stSync.s !== 'ok') stSyncSet('ok'); return stockMarkSynced(rec.id, ts); }).catch(e => stSyncSet('err', e));
+}
+function stockPushItem(it) {
+  if (!fbDb || !authPromise) return Promise.resolve();
+  return authPromise.then(() => stkRef('items/' + it.key).set(stkPayload({ key: it.key, label: it.label, unit: it.unit, warn: it.warn == null ? null : it.warn }))).catch(e => stSyncSet('err', e));
+}
+function stockSyncStart() {
+  if (!fbDb || !authPromise) return;
+  stSyncSet('connecting');
+  authPromise.then(() => { fbDb.ref('stock').on('value', snap => {   // อ่านสต็อกของ POS (แสดงผล)
+    const next = posNormalize(snap.val());
+    const same = posLoaded && JSON.stringify(next) === JSON.stringify(state.posStock);
+    state.posStock = next; posLoaded = true; posErr = '';
+    if (!same && state.tab === 'stock') { readStockDraft(); render(); }
+  }, err => { posErr = 'อ่านสต็อกของ POS ไม่ได้: ' + (err && err.message || err); }); stkRef().on('value', snap => { stMergeQ = stMergeQ.then(() => stockMerge(snap.val())).catch(() => {}); }, err => stSyncSet('err', err)); })
+    .catch(e => stSyncSet('err', e));
+}
+async function stockMerge(val) {
+  const rr = val && val.rounds && typeof val.rounds === 'object' ? val.rounds : {};
+  const remote = {};
+  Object.keys(rr).forEach(id => { const c = cleanRound(id, rr[id]); if (c) remote[id] = c; });
+  const remoteEmpty = !Object.keys(remote).length;
+  let changed = false;
+  const toPut = [], toDel = [], toPush = [];
+  Object.keys(remote).forEach(id => {
+    const r = remote[id], at = state.stock.rounds.findIndex(x => x.id === id), l = at >= 0 ? state.stock.rounds[at] : null;
+    if (!l) { r.synced = true; state.stock.rounds.push(r); toPut.push(r); changed = true; }
+    else if (r.updatedAt > l.updatedAt) { r.synced = true; state.stock.rounds[at] = r; toPut.push(r); changed = true; }
+    else if (l.updatedAt > r.updatedAt) toPush.push(l);
+    else if (!l.synced) { l.synced = true; toPut.push(l); }
+  });
+  state.stock.rounds.slice().forEach(l => {
+    if (remote[l.id]) return;
+    if (l.synced && !remoteEmpty) { state.stock.rounds = state.stock.rounds.filter(x => x.id !== l.id); toDel.push(l.id); changed = true; }   // ถูกลบจากเครื่องอื่นแล้ว
+    else toPush.push(l);   // ยังไม่เคยขึ้นออนไลน์
+  });
+  // รายการที่เพิ่มเอง
+  const ri = val && val.items && typeof val.items === 'object' ? val.items : {};
+  let itemsChanged = false;
+  Object.keys(ri).forEach(k => {
+    const x = ri[k];
+    if (!STK_ID.test(k) || !x || typeof x.label !== 'string' || state.stock.items.some(i => i.key === k)) return;
+    const it = { key: k, label: x.label.slice(0, 60), unit: String(x.unit || '').slice(0, 20), group: 'รายการที่เพิ่มเอง' };
+    if (x.warn != null && isFinite(Number(x.warn))) it.warn = Number(x.warn);
+    state.stock.items.push(it); itemsChanged = true;
+  });
+  const itemPush = state.stock.items.filter(i => !ri[i.key]);
+  if (toPut.length || toDel.length || itemsChanged) {
+    try { await stockWrite(st => { toPut.forEach(r => st.put(r)); toDel.forEach(id => st.delete(id)); if (itemsChanged) st.put({ id: '__items', items: state.stock.items }); }); } catch (e) {}
+  }
+  stSyncSet('ok');
+  toPush.forEach(r => stockPush(r));
+  itemPush.forEach(i => stockPushItem(i));
+  if (changed || itemsChanged) { if (state.tab === 'stock') { readStockDraft(); render(); } }
+}
+
+function stockAddItem() {
+  const name = (prompt('ชื่อรายการสต็อกใหม่ (เช่น แก้วพลาสติก)') || '').trim();
+  if (!name) return;
+  const unit = (prompt('หน่วยนับ (เช่น ถุง ขวด ม้วน)') || '').trim() || 'ชิ้น';
+  const warnT = (prompt('จุดเตือนใกล้หมด (ตัวเลข) — เว้นว่างถ้าไม่ต้องการ') || '').trim();
+  const item = { key: 'c_' + Date.now(), label: name.slice(0, 60), unit: unit.slice(0, 20), group: 'รายการที่เพิ่มเอง' };
+  if (warnT !== '' && isFinite(Number(warnT)) && Number(warnT) >= 0) item.warn = Number(warnT);
+  const items = state.stock.items.concat([item]);
+  stockWrite(st => st.put({ id: '__items', items: items })).then(() => {
+    state.stock.items = items; readStockDraft(); stockPushItem(item);
+    const d = state.stUI.draft; if (d && d.lines.length) { const last = d.lines[d.lines.length - 1]; if (!last.key) last.key = item.key; }
+    stMsg('เพิ่มรายการ "' + name + '" แล้ว และเลือกให้ในแถวที่ว่างอยู่', false); render();
+  }).catch(e => { stMsg('เพิ่มรายการไม่สำเร็จ: ' + ((e && e.message) || ''), true); render(); });
+}
+
+function openStockItem(key) {
+  const o = stockSummary()[key];
+  if (!o) return;
+  const tbl = (head, rows) => '<div class="tw"><table><thead><tr>' + head.map((h, i) => '<th class="' + (i ? 'n' : '') + '">' + h + '</th>').join('') + '</tr></thead><tbody>' +
+    rows.map(r => '<tr>' + r.map((v, i) => '<td class="' + (i ? 'n' : '') + '">' + v + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  let prev = null;
+  const buyRows = o.buys.map(b => {
+    let chg = '—';
+    if (b.unitPrice > 0 && prev > 0) { const c = (b.unitPrice - prev) / prev * 100; chg = '<b class="' + (c > 0 ? 'down' : 'up') + '">' + (c > 0 ? '▲ ' : c < 0 ? '▼ ' : '') + fmtN(Math.abs(c), 1) + '%</b>'; }
+    if (b.unitPrice > 0) prev = b.unitPrice;
+    return [esc(thDate(b.date)), fmtQ(b.qty), b.unitPrice == null ? '—' : fmtN(b.unitPrice, 2), chg, b.total == null ? '—' : fmtN(b.total, 2), esc(b.note)];
+  }).reverse();
+  let h = '<h3>' + esc(o.item.label) + '</h3><p style="margin:0;color:var(--mute);font-size:13px">หน่วย: ' + esc(o.item.unit) + '</p>' +
+    '<div class="mkpi"><div><span>คงเหลือ (ประมาณ)</span><b>' + (o.remaining == null ? '—' : fmtQ(o.remaining) + ' ' + esc(o.item.unit)) + '</b></div>' +
+    '<div><span>ราคาล่าสุด/หน่วย</span><b>' + (o.lastPrice == null ? '—' : fmtB(o.lastPrice, 2)) + '</b></div>' +
+    '<div><span>ราคาเฉลี่ย/หน่วย</span><b>' + (o.avgPrice == null ? '—' : fmtB(o.avgPrice, 2)) + '</b></div>' +
+    '<div><span>ต่ำสุด – สูงสุด</span><b style="font-size:17px">' + (o.minPrice == null ? '—' : fmtN(o.minPrice, 2) + ' – ' + fmtN(o.maxPrice, 2)) + '</b></div></div>' +
+    (o.low ? '<span class="bdg warn">ใกล้หมด (จุดเตือน ' + fmtQ(o.item.warn) + ' ' + esc(o.item.unit) + ')</span>' : '');
+  h += '<h4>ประวัติการซื้อเข้า (ใหม่สุดก่อน)</h4>' + (buyRows.length ? tbl(['วันที่ซื้อ', 'จำนวน', 'ราคา/หน่วย ฿', 'เทียบครั้งก่อน', 'รวม ฿', 'หมายเหตุ'], buyRows) : '<p style="color:var(--mute)">ยังไม่มีการซื้อเข้า</p>');
+  h += '<h4>ประวัติการนับของเหลือ</h4>' + (o.counts.length ? tbl(['วันที่นับ', 'เหลือ', 'หมายเหตุ'], o.counts.slice().reverse().map(c => [esc(thDate(c.date)), fmtQ(c.qty) + ' ' + esc(o.item.unit), esc(c.note)])) : '<p style="color:var(--mute)">ยังไม่เคยนับ</p>');
+  modalKey = null; detailCtx = null;
+  $('#modalBody').innerHTML = h; $('#modal').hidden = false; $('.mbox').scrollTop = 0;
+}
+
+function openStockRound(id) {
+  const r = allStockRounds().find(x => x.id === id);
+  if (!r) return;
+  const buy = r.type === 'buy';
+  const rows = r.lines.map(l => buy ? [esc(l.label), fmtQ(l.qty) + ' ' + esc(l.unit), l.unitPrice == null ? '—' : fmtN(l.unitPrice, 2), l.total == null ? '—' : fmtN(l.total, 2)] : [esc(l.label), fmtQ(l.qty) + ' ' + esc(l.unit)]);
+  const head = buy ? ['รายการ', 'จำนวน', 'ราคา/หน่วย ฿', 'รวม ฿'] : ['รายการ', 'เหลือ'];
+  let h = '<h3>' + STOCK_TYPE[r.type] + ' ' + esc(thDate(r.date)) + '</h3>' + (r.note ? '<p style="margin:0;color:var(--mute);font-size:13px">' + esc(r.note) + '</p>' : '') +
+    '<div class="tw" style="margin-top:12px"><table><thead><tr>' + head.map((x, i) => '<th class="' + (i ? 'n' : '') + '">' + x + '</th>').join('') + '</tr></thead><tbody>' +
+    rows.map(x => '<tr>' + x.map((v, i) => '<td class="' + (i ? 'n' : '') + '">' + v + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  if (buy) h += '<p style="margin-top:12px">รวมรอบนี้: <b>' + fmtB(r.lines.reduce((a, l) => a + (l.total || 0), 0), 2) + '</b></p>';
+  modalKey = null; detailCtx = null;
+  $('#modalBody').innerHTML = h; $('#modal').hidden = false; $('.mbox').scrollTop = 0;
+}
+
+function exportStock() {
+  if (!state.stock.rounds.length && !state.stock.items.length) { alert('ยังไม่มีข้อมูลสต็อกให้บันทึก'); return; }
+  const blob = new Blob([JSON.stringify({ app: 'hopchafe-stock', version: 1, savedAt: Date.now(), rounds: state.stock.rounds.map(r => ({ id: r.id, type: r.type, date: r.date, note: r.note, lines: r.lines, updatedAt: r.updatedAt })), items: state.stock.items })], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'hopchafe_stock_' + todayYmd() + '.json';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function importStock(file) {
+  let d;
+  try { d = JSON.parse(await file.text()); } catch (e) { alert('ไฟล์นี้ไม่ใช่ไฟล์สำรองสต็อก'); return; }
+  if (!d || d.app !== 'hopchafe-stock' || d.version !== 1 || !Array.isArray(d.rounds)) { alert('ไฟล์นี้ไม่ใช่ไฟล์สำรองสต็อก (ต้องเป็นไฟล์ที่บันทึกจากหน้านี้)'); return; }
+  const okNum = x => x == null || (isFinite(Number(x)) && Number(x) >= 0);
+  const rounds = []; let skipped = 0;
+  d.rounds.forEach(r => {
+    const ok = r && typeof r.id === 'string' && STK_ID.test(r.id) && (r.type === 'buy' || r.type === 'count') && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && Array.isArray(r.lines) && r.lines.length &&
+      r.lines.every(l => l && typeof l.key === 'string' && isFinite(Number(l.qty)) && Number(l.qty) >= 0 && okNum(l.unitPrice) && okNum(l.total));
+    if (!ok) { skipped++; return; }
+    rounds.push({ id: r.id, type: r.type, date: r.date, note: String(r.note || '').slice(0, 200), updatedAt: Number(r.updatedAt) || Date.now(),
+      lines: r.lines.map(l => ({ key: l.key, label: String(l.label || l.key).slice(0, 60), unit: String(l.unit || '').slice(0, 20), qty: Number(l.qty), unitPrice: l.unitPrice == null ? null : Number(l.unitPrice), total: l.total == null ? null : Number(l.total) })) });
+  });
+  const items = (Array.isArray(d.items) ? d.items : []).filter(i => i && typeof i.key === 'string' && typeof i.label === 'string')
+    .map(i => ({ key: i.key, label: i.label.slice(0, 60), unit: String(i.unit || '').slice(0, 20), group: 'รายการที่เพิ่มเอง', warn: i.warn != null && isFinite(Number(i.warn)) ? Number(i.warn) : undefined }));
+  if (!rounds.length && !items.length) { alert('ไม่พบข้อมูลที่ใช้ได้ในไฟล์นี้'); return; }
+  const dup = rounds.filter(r => state.stock.rounds.some(x => x.id === r.id)).length;
+  if (!confirm('นำเข้า ' + rounds.length + ' รอบ' + (dup ? ' (ทับรอบเดิมที่ซ้ำ ' + dup + ' รอบ)' : '') + (skipped ? ' และข้ามรายการเสีย ' + skipped + ' รายการ' : '') + ' ใช่หรือไม่?')) return;
+  const mergedItems = state.stock.items.slice();
+  items.forEach(i => { if (!mergedItems.some(x => x.key === i.key)) mergedItems.push(i); });
+  rounds.forEach(r => { r.synced = false; r.updatedAt = Date.now(); });
+  try { await stockWrite(st => { rounds.forEach(r => st.put(r)); st.put({ id: '__items', items: mergedItems }); }); }
+  catch (e) { alert('นำเข้าไม่สำเร็จ: ' + ((e && e.message) || 'เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูล')); return; }
+  rounds.forEach(r => { r.synced = false; r.updatedAt = Date.now(); const at = state.stock.rounds.findIndex(x => x.id === r.id); if (at >= 0) state.stock.rounds[at] = r; else state.stock.rounds.push(r); });
+  state.stock.items = mergedItems;
+  rounds.forEach(r => stockPush(r)); items.forEach(i => stockPushItem(i));
+  stMsg('นำเข้า ' + rounds.length + ' รอบเรียบร้อย', false);
+  render();
+}
+
+function heatColor(v, max) {
+  if (!max || !v) return '#FFFFFF';
+  const t = Math.min(1, v / max);
+  const a = [255, 255, 255], b = [30, 58, 138];
+  const c = a.map((x, i) => Math.round(x + (b[i] - x) * t));
+  return 'rgb(' + c.join(',') + ')';
+}
+function viewTime(cur) {
+  let peakH = -1, peakV = 0;
+  cur.hourRev.forEach((v, i) => { if (v > peakV) { peakV = v; peakH = i; } });
+  let h = '<div class="kpis">' +
+    kpi('ชั่วโมงที่ขายดีที่สุด', peakH >= 0 ? String(peakH).padStart(2, '0') + ':00 น.' : '—', peakH >= 0 ? '<span>' + fmtB(peakV) + ' รวมทั้งช่วง</span>' : '', 'ชั่วโมงที่มีรายรับรวมสูงสุดในช่วงที่เลือก (เวลา Asia/Bangkok)') +
+    '</div>';
+  h += '<div class="grid g2">' +
+    cardStart('รายรับตามชั่วโมง', 'รายรับรวมของแต่ละชั่วโมงในวัน (0-23 น.)') + chartBox('c_hour') + '</div>' +
+    cardStart('รายรับตามวันในสัปดาห์', 'รายรับรวมของแต่ละวันในสัปดาห์') + chartBox('c_dow') + '</div>' +
+    '</div>';
+  let max = 0; cur.heat.forEach(r => r.forEach(v => { if (v > max) max = v; }));
+  h += cardStart('Heatmap ช่วงเวลาที่คนซื้อ', 'จำนวนบิลในแต่ละชั่วโมง × วันในสัปดาห์ ยิ่งเข้มยิ่งมีบิลมาก');
+  h += '<div class="heat"><table><thead><tr><th></th>';
+  for (let i = 0; i < 24; i++) h += '<th>' + i + '</th>';
+  h += '</tr></thead><tbody>';
+  for (let d = 0; d < 7; d++) {
+    h += '<tr><th style="text-align:right;white-space:nowrap">' + DOW_NAMES[d] + '</th>';
+    for (let i = 0; i < 24; i++) { const v = cur.heat[d][i]; h += '<td style="background:' + heatColor(v, max) + ';color:' + (v / (max || 1) > .5 ? '#fff' : '#1B2437') + '" title="' + DOW_NAMES[d] + ' ' + i + ':00 — ' + v + ' บิล">' + (v || '') + '</td>'; }
+    h += '</tr>';
+  }
+  h += '</tbody></table></div><div class="legend">น้อย <i></i> มาก (สูงสุด ' + fmtN(max) + ' บิลต่อช่อง)</div></div>';
+  h += tableCard('hours', 'รายละเอียดตามชั่วโมง', '', [
+    { l: 'ชั่วโมง', v: r => r.h, f: r => String(r.h).padStart(2, '0') + ':00' },
+    { l: 'จำนวนบิล', n: 1, v: r => r.b, f: r => fmtN(r.b) },
+    { l: 'จำนวนแก้ว', n: 1, v: r => r.c, f: r => fmtN(r.c) },
+    { l: 'รายรับ (฿)', n: 1, v: r => Math.round(r.r * 100) / 100, f: r => fmtN(r.r, 2) }
+  ], cur.hourRev.map((r, i) => ({ h: i, r: r, b: cur.hourBills[i], c: cur.hourCups[i] })));
+  h += tableCard('dow', 'รายละเอียดตามวันในสัปดาห์', 'เฉลี่ย/วัน = รายรับรวม ÷ จำนวนวันนั้นที่มีบิลจริง', [
+    { l: 'วัน', v: r => r.d, f: r => DOW_NAMES[r.d] },
+    { l: 'จำนวนวันที่มียอด', n: 1, v: r => r.nd, f: r => fmtN(r.nd) },
+    { l: 'จำนวนบิล', n: 1, v: r => r.b, f: r => fmtN(r.b) },
+    { l: 'รายรับรวม (฿)', n: 1, v: r => Math.round(r.r * 100) / 100, f: r => fmtN(r.r, 2) },
+    { l: 'เฉลี่ย/วัน (฿)', n: 1, v: r => Math.round(r.avg * 100) / 100, f: r => fmtN(r.avg, 2) }
+  ], [0, 1, 2, 3, 4, 5, 6].map(d => { const nd = Object.keys(cur.dowDays[d]).length; return { d: d, nd: nd, b: cur.dowBills[d], r: cur.dowRev[d], avg: nd ? cur.dowRev[d] / nd : 0 }; }));
+  setTimeout(() => {
+    mkChart('c_hour', { type: 'bar', data: { labels: cur.hourRev.map((_, i) => i + ':00'), datasets: [{ data: cur.hourRev, backgroundColor: '#3B5BDB', borderRadius: 3 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { callback: v => fmtN(v) } } } } });
+    mkChart('c_dow', { type: 'bar', data: { labels: DOW_NAMES, datasets: [{ data: cur.dowRev, backgroundColor: '#12B76A', borderRadius: 4 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { callback: v => fmtN(v) } } } } });
+  }, 0);
+  return h;
+}
+
+function viewPayment(cur, prev) {
+  const P = cur.pay;
+  const total = cur.revenue;
+  let h = manualNote(cur, 'month') + '<div class="kpis">' +
+    kpi('เงินสด', fmtB(P.cash.rev), '<span>' + fmtN(P.cash.n) + ' บิล' + (cur.manual.cash ? ' + ย้อนหลัง' : '') + '</span>') +
+    kpi('โอน/พร้อมเพย์', fmtB(P.transfer.rev), '<span>' + fmtN(P.transfer.n) + ' บิล</span>') +
+    kpi('เก็บเงินปลายทาง (รับแล้ว)', fmtB(P.cod.rev), '<span>' + fmtN(P.cod.n) + ' บิล</span>', 'บิลปลายทางที่ลงเงินเรียบร้อยแล้ว') +
+    kpi('รอเก็บเงินปลายทาง', '<span style="color:var(--warn)">' + fmtB(cur.pendingAmt) + '</span>', '<span>' + fmtN(cur.pending.length) + ' บิล (ยังไม่นับเป็นรายรับ)</span>', 'บิลปลายทางที่ยังไม่ได้ลงเงิน จะนับเป็นรายรับเมื่อลงเงินแล้วเท่านั้น') +
+    '</div>';
+  h += '<div class="grid g2">' +
+    cardStart('สัดส่วนรายรับตามวิธีชำระเงิน', 'แบ่งรายรับรวมตามช่องทางที่ลูกค้าจ่าย') + chartBox('c_pay') +
+    '<div class="leg" style="margin-top:8px"><span style="--c:' + C_CASH + '">เงินสด</span><span style="--c:' + C_TRANSFER + '">โอน</span><span style="--c:' + C_COD + '">ปลายทาง</span></div></div>' +
+    cardStart('ปลายทางที่รับแล้ว: แยกเงินสด/โอน', 'จากยอดที่ลงเงินจริงในบิลปลายทาง') + chartBox('c_cod') + '</div>' +
+    '</div>';
+  const rows = [
+    { n: 'เงินสด', b: P.cash.n, r: P.cash.rev }, { n: 'โอน/พร้อมเพย์', b: P.transfer.n, r: P.transfer.rev },
+    { n: 'เก็บเงินปลายทาง', b: P.cod.n, r: P.cod.rev }, { n: 'อื่นๆ', b: P.other.n, r: P.other.rev }
+  ];
+  h += tableCard('payment', 'สรุปตามวิธีชำระเงิน', 'สัดส่วน = รายรับของวิธีนั้น ÷ รายรับรวม', [
+    { l: 'วิธีชำระเงิน', v: r => r.n },
+    { l: 'จำนวนบิล', n: 1, v: r => r.b, f: r => fmtN(r.b) },
+    { l: 'รายรับ (฿)', n: 1, v: r => Math.round(r.r * 100) / 100, f: r => fmtN(r.r, 2) },
+    { l: 'สัดส่วน (%)', n: 1, v: r => Math.round(pct(r.r, total) * 10) / 10, f: r => fmtN(pct(r.r, total), 1) + '%' }
+  ], rows);
+  h += tableCard('pending', 'บิลปลายทางที่รอเก็บเงิน', 'ยังไม่ลงเงิน จึงยังไม่รวมในรายรับ', [
+    { l: 'ออเดอร์ที่', v: r => r.queueNo == null ? '' : r.queueNo },
+    { l: 'วันที่', v: r => r.date, f: r => esc(labelDay(r.date)) },
+    { l: 'ยอด (฿)', n: 1, v: r => r.total, f: r => fmtN(r.total, 2) }
+  ], cur.pending);
+  setTimeout(() => {
+    mkChart('c_pay', { type: 'doughnut', data: { labels: ['เงินสด', 'โอน', 'ปลายทาง', 'อื่นๆ'], datasets: [{ data: [P.cash.rev, P.transfer.rev, P.cod.rev, P.other.rev], backgroundColor: [C_CASH, C_TRANSFER, C_COD, C_OTHER] }] }, options: { plugins: { legend: { display: false } } } });
+    mkChart('c_cod', { type: 'bar', data: { labels: ['เงินสด', 'โอน'], datasets: [{ data: [P.cod.cash, P.cod.transfer], backgroundColor: [C_CASH, C_TRANSFER], borderRadius: 4 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } });
+  }, 0);
+  return h;
+}
+
+/* =====================================================================
+   วาดหน้า
+   ===================================================================== */
+function render() {
+  killCharts();
+  // หน้ารายปีมีปุ่มโหลดของตัวเอง จึงซ่อนตัวเลือกช่วงวันที่ด้านบน
+  const onYear = state.tab === 'year', onManual = state.tab === 'manual' || state.tab === 'stock', onStock = state.tab === 'stock';
+  const hide = onManual ? ['presetBtns', 'dateCtl', 'refreshBtn', 'saveBtn', 'openBtn', 'clearBtn'] : onYear ? ['presetBtns', 'dateCtl', 'refreshBtn'] : [];
+  ['presetBtns', 'dateCtl', 'refreshBtn', 'saveBtn', 'openBtn', 'clearBtn'].forEach(id => { $('#' + id).style.display = hide.indexOf(id) >= 0 ? 'none' : ''; });
+  $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === (state.tab === 'year' ? 'overview' : state.tab)));
+  $$('#presetBtns button').forEach(b => b.classList.toggle('on', b.dataset.p === state.preset));
+  const when = state.lastUpdate ? state.lastUpdate.toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  $('#updText').textContent = state.backup ? 'ดูไฟล์สำรอง' : !fbDb ? 'ออฟไลน์' + (when ? ' • ข้อมูล ณ ' + when : '') : (state.lastUpdate ? 'อัปเดตล่าสุด ' + state.lastUpdate.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'ยังไม่ได้โหลด');
+  ['saveBtn', 'refreshBtn', 'clearBtn'].forEach(id => { $('#' + id).disabled = !!state.backup; });
+  const backupBox = state.backup ? '<div class="bk"><span>📂 <b>กำลังดูไฟล์สำรอง</b> (บันทึกเมื่อ ' + esc(state.backup.savedAt.toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })) + ') — ดูอย่างเดียว ไม่แก้ไขหรือทับข้อมูลออนไลน์</span><button class="btn sm" data-act="exitBackup">ออกจากโหมดดูไฟล์</button></div>' : '';
+  const warnBox = backupBox + (state.warn && !state.backup ? '<div class="note">' + esc(state.warn) + '</div>' : '');
+  const v = $('#view');
+  if (onManual) { v.innerHTML = onStock ? viewStock() : viewManual(); return; }   // หน้านี้ไม่ต้องรอข้อมูลจาก Firebase
+  if (state.loading) { v.innerHTML = '<div class="card"><div class="state"><div class="spin"></div><b>กำลังโหลดข้อมูลยอดขาย...</b>ถ้านานเกินไป ลองกดรีเฟรชอีกครั้ง</div></div>'; return; }
+  if (onYear) { v.innerHTML = backupBox + viewYear(); return; }
+  if (state.error) { v.innerHTML = '<div class="card"><div class="state"><div class="ic">⚠️</div><b>โหลดข้อมูลไม่สำเร็จ</b>' + esc(state.error) + '<br>ตรวจสอบอินเทอร์เน็ตแล้วกด "รีเฟรชข้อมูล"</div></div>'; return; }
+  if (!state.loaded.length) {
+    v.innerHTML = warnBox + (!fbDb ? '<div class="card"><div class="state"><div class="ic">📂</div><b>ยังไม่มีข้อมูล (ออฟไลน์)</b>กดปุ่ม "📂 เปิดไฟล์" ด้านบน แล้วเลือกไฟล์ข้อมูลที่เคยบันทึกไว้</div></div>' : '');
+    return;
+  }
+  const len = diffDays(state.start, state.end) + 1;
+  const cur = stats(state.start, state.end), prev = stats(addDays(state.start, -len), addDays(state.start, -1));
+  if (!cur.bills && !cur.pending.length && !cur.cancelled.length) {
+    v.innerHTML = warnBox + '<div class="card"><div class="state"><div class="ic">📭</div><b>ไม่มีข้อมูลยอดขายในช่วงนี้</b>ลองเลือกช่วงวันที่อื่น หรือกดรีเฟรชข้อมูล</div></div>'; return;
+  }
+  let h = '';
+  if (state.tab === 'overview') h = viewOverview(cur, prev);
+  else if (state.tab === 'products') h = viewProducts(cur, prev);
+  else if (state.tab === 'time') h = viewTime(cur);
+  else if (state.tab === 'payment') h = viewPayment(cur, prev);
+  else h = '';
+  v.innerHTML = warnBox + h;
+}
+
+/* =====================================================================
+   ตัวควบคุม
+   ===================================================================== */
+function syncInputs() { $('#dStart').value = state.start; $('#dEnd').value = state.end; }
+function applyPreset(p) {
+  const t = todayYmd();
+  state.preset = p;
+  if (p === 'today') { state.start = t; state.end = t; }
+  else if (p === '7') { state.start = addDays(t, -6); state.end = t; }
+  else if (p === '30') { state.start = addDays(t, -29); state.end = t; }
+  else {   // รอบบิล: วันที่ 1 ถึงวันสุดท้ายของเดือนนี้
+    const y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7));
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    state.start = t.slice(0, 8) + '01';
+    state.end = t.slice(0, 8) + String(lastDay).padStart(2, '0');
+  }
+  syncInputs();
+  refresh(false);
+}
+
+async function startApp() {
+  $('#lock').style.display = 'none'; $('#app').style.display = 'block';
+  try { sessionStorage.setItem('hc_ok', '1'); } catch (e) {}
+  if (typeof firebase !== 'undefined') {   // ถ้าโหลดตัวเชื่อม Firebase ไม่ได้ (ไม่มีเน็ต) จะทำงานแบบออฟไลน์
+    try { initFirebase(); } catch (e) { state.error = 'เริ่มระบบเชื่อมต่อไม่สำเร็จ: ' + e.message; render(); return; }
+  }
+  await loadCache();
+  await loadManual();
+  await loadStock();
+  stockSyncStart();
+  applyPreset('7');
+}
+function tryPin() {
+  if ($('#pinInput').value === PIN_CODE) startApp();
+  else { $('#pinErr').textContent = 'รหัสไม่ถูกต้อง'; $('#pinInput').value = ''; $('#pinInput').focus(); }
+}
+$('#pinBtn').onclick = tryPin;
+$('#pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') tryPin(); });
+
+$('#nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.tab = b.dataset.t; render(); window.scrollTo(0, 0); };
+$('#presetBtns').onclick = e => { const b = e.target.closest('button'); if (b) applyPreset(b.dataset.p); };
+// ปุ่ม วัน / สัปดาห์ / เดือน (อยู่ในการ์ดของหน้าภาพรวมและหน้าสินค้า)
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-g]');
+  if (!b) return;
+  if (b.dataset.g === 'year') state.tab = 'year';          // ทั้งปี = หน้าสรุปรายปี
+  else { state.gran = b.dataset.g; if (state.tab === 'year') state.tab = 'overview'; }
+  render();
+});
+$('#dStart').onchange = $('#dEnd').onchange = () => { if (!$('#dStart').value || !$('#dEnd').value) return; state.start = $('#dStart').value; state.end = $('#dEnd').value; state.preset = ''; refresh(false); };
+$('#saveBtn').onclick = saveDataFile;
+$('#openBtn').onclick = () => $('#fileIn').click();
+$('#fileIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await openDataFile(f); };
+$('#refreshBtn').onclick = () => { if (state.backup) return; if (!fbDb) { alert('ตอนนี้ออฟไลน์ รีเฟรชไม่ได้ ใช้ปุ่ม "เปิดไฟล์" เพื่อดูข้อมูลที่บันทึกไว้'); return; } refresh(true); };
+$('#clearBtn').onclick = async () => {
+  if (state.backup) return;
+  if (!confirm('ล้างข้อมูลที่จำไว้ในเครื่องนี้ แล้วโหลดใหม่ทั้งหมด?\n(ครั้งแรกหลังล้างจะช้า)')) return;
+  await cacheWrite(null);
+  state.bills = {}; state.loaded = []; state.lastUpdate = null;
+  refresh(false);
+};
+
+document.addEventListener('click', e => {
+  const tip = $('#tip');
+  const ib = e.target.closest('.i');
+  if (ib) {
+    const r = ib.getBoundingClientRect();
+    tip.textContent = ib.dataset.tip; tip.style.display = 'block';
+    tip.style.top = (r.bottom + 6) + 'px'; tip.style.left = Math.max(8, Math.min(window.innerWidth - 290, r.left - 40)) + 'px';
+    return;
+  }
+  tip.style.display = 'none';
+  const th = e.target.closest('th[data-sort]');
+  if (th) {
+    const p = th.dataset.sort.split('|'), id = p[0], i = Number(p[1]);
+    const cur = tableSort[id];
+    tableSort[id] = { i: i, asc: cur && cur.i === i ? !cur.asc : false };
+    const box = document.getElementById('tw-' + id); if (box) box.innerHTML = tableInner(id);
+    return;
+  }
+  const cb = e.target.closest('[data-csv]');
+  if (cb) { downloadCSV(cb.dataset.csv); return; }
+  const nv = e.target.closest('[data-nav]');
+  if (nv) { navDetail(Number(nv.dataset.nav)); return; }
+  const si = e.target.closest('[data-stitem]');
+  if (si) { openStockItem(si.dataset.stitem); return; }
+  const sr = e.target.closest('[data-stround]');
+  if (sr && !e.target.closest('[data-act]')) { openStockRound(sr.dataset.stround); return; }
+  const pb = e.target.closest('[data-pop]');
+  if (pb) { openDetail(pb.dataset.pop); return; }
+  const ab = e.target.closest('[data-act]');
+  if (ab && ab.dataset.act === 'stOpen') { const u = state.stUI; if (u.type !== ab.dataset.t2 || u.editId) u.draft = null; u.editId = ''; u.type = ab.dataset.t2; u.open = true; stMsg('', false); render(); }
+  if (ab && ab.dataset.act === 'stGrp') { state.stUI.grp = ab.dataset.g; readStockDraft(); render(); }
+  if (ab && ab.dataset.act === 'stAddRow') { readStockDraft(); const d = state.stUI.draft; d.lines.push({ key: '', qty: '', unit: '', total: '' }); render(); }
+  if (ab && ab.dataset.act === 'stDelRow') { readStockDraft(); const d = state.stUI.draft; d.lines.splice(Number(ab.dataset.i), 1); if (!d.lines.length) d.lines.push({ key: '', qty: '', unit: '', total: '' }); render(); }
+  if (ab && ab.dataset.act === 'stSave') saveStockRound();
+  if (ab && ab.dataset.act === 'stCancel') { state.stUI.editId = ''; state.stUI.draft = null; state.stUI.open = false; stMsg('', false); render(); }
+  if (ab && ab.dataset.act === 'stAddItem') stockAddItem();
+  if (ab && ab.dataset.act === 'stEdit') { const r0 = allStockRounds().find(x => x.id === ab.dataset.id); if (r0) { state.stUI.editId = r0.id; state.stUI.type = r0.type; state.stUI.open = true; state.stUI.draft = null; stMsg('', false); render(); window.scrollTo(0, 0); } }
+  if (ab && ab.dataset.act === 'stDel') {
+    if (fbDb && stSync.s !== 'ok') { alert('ตอนนี้ยังไม่ได้เชื่อมต่อออนไลน์ ลบได้เมื่อซิงค์ออนไลน์แล้วเท่านั้น (กันข้อมูลที่ลบกลับมาใหม่)'); return; }
+    if (!confirm('ลบรอบสต็อกนี้ใช่หรือไม่?')) return;
+    const id = ab.dataset.id;
+    (fbDb && authPromise ? authPromise.then(() => stkRef('rounds/' + id).remove()) : Promise.resolve()).then(() => stockWrite(st => st.delete(id))).then(() => { state.stock.rounds = state.stock.rounds.filter(r => r.id !== id); if (state.stUI.editId === id) { state.stUI.editId = ''; state.stUI.draft = null; } stMsg('ลบรอบแล้ว', false); render(); })
+      .catch(err => { stMsg('ลบไม่สำเร็จ: ' + ((err && err.message) || ''), true); render(); });
+  }
+  if (ab && ab.dataset.act === 'stExport') exportStock();
+  if (ab && ab.dataset.act === 'stImport') $('#stFile').click();
+  if (ab && ab.dataset.act === 'saveManual') saveManual();
+  if (ab && ab.dataset.act === 'mOpen') { state.mUI.editDate = ''; state.mUI.draft = null; state.mUI.open = true; manualMsg('', false); render(); }
+  if (ab && ab.dataset.act === 'cancelManual') { state.mUI.editDate = ''; state.mUI.draft = null; state.mUI.open = false; manualMsg('', false); render(); }
+  if (ab && ab.dataset.act === 'editManual') { state.mUI.editDate = ab.dataset.d; state.mUI.open = true; state.mUI.draft = null; manualMsg('', false); render(); window.scrollTo(0, 0); }
+  if (ab && ab.dataset.act === 'delManual' && confirm('ลบข้อมูลเดือน ' + monthLabel(ab.dataset.d) + ' ใช่หรือไม่?')) {
+    const d = ab.dataset.d;
+    manualDelete(d).then(() => { delete state.manual[d]; if (state.mUI.editDate === d) { state.mUI.editDate = ''; state.mUI.draft = null; } manualMsg('ลบเดือน ' + monthLabel(d) + ' แล้ว', false); render(); })
+      .catch(err => { manualMsg('ลบไม่สำเร็จ: ' + ((err && err.message) || ''), true); render(); });
+  }
+  if (ab && ab.dataset.act === 'exportManual') exportManual();
+  if (ab && ab.dataset.act === 'importManual') $('#mFile').click();
+  if (ab && ab.dataset.act === 'exitBackup') exitBackup();
+  if (ab && ab.dataset.act === 'loadYear') loadYear(state.year, false);
+  if (ab && ab.dataset.act === 'reloadYear' && confirm('โหลดข้อมูลปี ' + state.year + ' ใหม่ทั้งหมด? (ใช้เวลานาน)')) loadYear(state.year, true);
+});
+$('#modalX').onclick = closeDetail;
+$('#modal').onclick = e => { if (e.target.id === 'modal') closeDetail(); };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeDetail();
+  if (!$('#modal').hidden && e.key === 'ArrowLeft') navDetail(-1);
+  if (!$('#modal').hidden && e.key === 'ArrowRight') navDetail(1);
+});
+document.addEventListener('input', e => {   // ฟอร์มสต็อก: ราคาต่อหน่วย <-> ราคารวม คำนวณให้กัน และจำสิ่งที่พิมพ์ไว้
+  const row = e.target.closest && e.target.closest('.srow');
+  if (row) {
+    const q = Number(row.querySelector('.s-qty').value), u = row.querySelector('.s-unit'), t = row.querySelector('.s-total');
+    if (e.target.classList.contains('s-unit') || e.target.classList.contains('s-qty')) { if (u.value !== '' && q > 0) t.value = String(round2(Number(u.value) * q)); }
+    else if (e.target.classList.contains('s-total')) { if (t.value !== '' && q > 0) u.value = String(round4(Number(t.value) / q)); }
+    stockSumUpdate(); readStockDraft(); return;
+  }
+  if (e.target.id === 'stDate' || e.target.id === 'stNote' || (e.target.classList && e.target.classList.contains('cnt-in'))) { readStockDraft(); return; }
+  if (e.target.id === 'stQ') { const q = e.target.value.trim().toLowerCase(); $$('.tile').forEach(t => { t.style.display = !q || t.dataset.name.indexOf(q) >= 0 ? '' : 'none'; }); return; }
+  if (!e.target.closest || !e.target.closest('.mfm')) return;
+  readDraft();
+  const d = state.mUI.draft, n = x => Number(x) || 0;
+  const oldR = state.mUI.editDate ? state.manual[state.mUI.editDate] : null;
+  const leg = oldR && oldR.cash == null && oldR.transfer == null && oldR.income ? oldR.income : 0;
+  const inc = (d.cash === '' && d.transfer === '' && leg) ? leg : n(d.cash) + n(d.transfer);
+  $('#mInc').textContent = fmtB(inc, 2);
+  $('#mNet').innerHTML = netHtml(inc - n(d.expense) - n(d.ice));
+  manTierUpdate();
+});
+document.addEventListener('change', e => {
+  if (e.target && e.target.id === 'stFile') { const f = e.target.files[0]; e.target.value = ''; if (f) importStock(f); return; }
+  if (e.target && e.target.id === 'stMonth') { state.stUI.month = e.target.value; readStockDraft(); render(); return; }
+  if (e.target && e.target.classList && e.target.classList.contains('s-item')) { readStockDraft(); render(); return; }
+  if (e.target && e.target.id === 'mFile') { const f = e.target.files[0]; e.target.value = ''; if (f) importManual(f); return; }
+  if (e.target && e.target.id === 'mYear') { state.mUI.year = Number(e.target.value); manualMsg('', false); readDraft(); render(); return; }
+  if (e.target && e.target.id === 'yearSel') { state.year = Number(e.target.value); state.yearError = ''; render(); }
+});
+
+try { if (sessionStorage.getItem('hc_ok') === '1') startApp(); } catch (e) {}
+</script>
+</body>
+</html>
